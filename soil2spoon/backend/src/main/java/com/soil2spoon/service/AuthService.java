@@ -77,13 +77,8 @@ public class AuthService {
         user.setResetTokenExpiry(expiry);
         user.setUpdatedAt(Instant.now());
         userRepository.save(user);
-        try {
-            var result = emailService.sendPasswordResetEmail(user.getEmail(), token);
-            return Optional.ofNullable(result.resetLinkWhenNotSent());
-        } catch (Exception e) {
-            log.error("Failed to send password reset email to {}", user.getEmail(), e);
-            return Optional.empty();
-        }
+        var result = emailService.sendPasswordResetEmail(user.getEmail(), token);
+        return Optional.ofNullable(result.resetLinkWhenNotSent());
     }
 
     @Transactional

@@ -48,6 +48,7 @@ A full-stack e-commerce app for **Soil2Spoon** — authentic Indian spices, past
 - [Running with PostgreSQL](#running-with-postgresql)
 - [Docker (local and dev deploy)](#docker-local-and-dev-deploy)
 - [Going live (deployment)](#going-live)
+- [Files not to push / not required](docs/GIT_IGNORE_AND_OPTIONAL_FILES.md)
 - [Deploying to Railway or Render (dev)](#deploying-to-railway-or-render-dev)
 - [Using the backend API](#using-the-backend-api)
 - [Environment variables](#environment-variables)
@@ -195,8 +196,8 @@ When the backend is used (`VITE_API_URL` set), products, categories, and reviews
 
 ### Prerequisites
 
-- Node.js (18+)
-- npm (or yarn/pnpm)
+- **Frontend:** Node.js 18+ and npm (or yarn/pnpm)
+- **Backend:** Java 21 and Maven 3.6+ (see [backend/README.md](backend/README.md))
 
 ### Install and run
 

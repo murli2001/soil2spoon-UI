@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Env and secrets (do not commit)
+.env
+.env.local
+.env.*.local
+
+# Local AI / terminal output
+.ai/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -77,9 +77,11 @@ If the production database has no admin yet, set these **once** in Railway backe
 
 ### Step 5 (optional): Password reset and mail
 
-To send password-reset emails from production, add to Railway backend:
+To **actually send** password-reset emails from production, add to Railway backend:
 
 - `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` (your SMTP or SendGrid etc.)
+
+Emails are only sent when both `SPRING_MAIL_HOST` and `SPRING_MAIL_USERNAME` are set. If send fails (e.g. wrong credentials), the API returns 503 so the user sees an error instead of never receiving the email.
 
 `APP_FRONTEND_BASE_URL` is already set, so the reset link in the email will point to your Vercel site.
 
@@ -112,12 +114,44 @@ Same as Option 1, but use [Render](https://render.com) for the backend:
 
 ---
 
+## Option 4: Proxy API through Vercel (recommended for reliability)
+
+With this setup, the browser only talks to your Vercel domain. All `/api/*` requests are sent to the same origin; Vercel rewrites them to your backend. This avoids CORS, works even when users have broken or restrictive DNS, and keeps the backend URL out of the client.
+
+**Prerequisites:** Backend deployed (e.g. Railway) and frontend on Vercel, as in Option 1.
+
+### Step 1: Configure the proxy
+
+1. In the repo root, `vercel.json` is already set up with a rewrite:
+   - Requests to `https://your-vercel-domain.vercel.app/api/*` are proxied to your backend.
+2. **Set your backend URL in `vercel.json`:** open `vercel.json` and set `destination` to your real backend URL (e.g. `https://soil2spoon.up.railway.app`). If you use a different host (e.g. Render), change the URL there. Commit and push.
+
+### Step 2: Vercel environment variables
+
+- **Do not set `VITE_API_URL`** on Vercel (or leave it empty). With no `VITE_API_URL`, the frontend uses the same origin, so API calls go to `https://your-vercel-domain.vercel.app/api/*` and Vercel proxies them to the backend.
+
+### Step 3: Backend CORS (optional)
+
+Because the browser only talks to Vercel, the backend may never see the browser’s `Origin`. You can keep `APP_CORS_ALLOWED_ORIGINS` set to your Vercel URL for direct API use (e.g. webhooks or tools); it doesn’t affect proxied browser requests.
+
+### Summary
+
+| With proxy (Option 4)     | Without proxy (Option 1)      |
+|---------------------------|-------------------------------|
+| Don’t set `VITE_API_URL`  | Set `VITE_API_URL` = backend URL |
+| Set backend URL in `vercel.json` | —                            |
+| All API traffic via Vercel | Browser calls backend directly |
+
+Use **Option 4** if you want one public origin and maximum compatibility (e.g. strict networks or DNS issues). Use **Option 1** if you prefer the frontend to call the backend URL directly.
+
+---
+
 ## Checklist before going live
 
 - [ ] Supabase project is running and connection works (e.g. you’ve run backend with `prod` profile locally with `run-backend-prod.ps1`).
 - [ ] Backend Dockerfile builds (e.g. `docker build -t s2s-backend ./backend` from repo root).
 - [ ] Backend deployed with `SPRING_PROFILES_ACTIVE=prod`, `SUPABASE_DB_PASSWORD`, `JWT_SECRET`.
-- [ ] Frontend deployed with `VITE_API_URL` = backend URL (build-time).
+- [ ] Frontend deployed: either **Option 1** — `VITE_API_URL` = backend URL; or **Option 4** — no `VITE_API_URL`, backend URL set in `vercel.json` rewrites.
 - [ ] Backend has `APP_CORS_ALLOWED_ORIGINS` and `APP_FRONTEND_BASE_URL` set to the frontend URL.
 - [ ] (Optional) Admin user created via `APP_ADMIN_EMAIL` / `APP_ADMIN_PASSWORD` on first deploy.
 - [ ] (Optional) SMTP configured if you need password-reset emails.
@@ -131,4 +165,6 @@ You’ll have:
 - **Frontend URL** (e.g. `https://soil2spoon.vercel.app`) — this is your “live” site.
 - **Backend URL** (e.g. `https://soil2spoon-backend.up.railway.app`) — use this for Razorpay webhook URL later: `https://your-backend-url/api/webhooks/razorpay`.
 
-You can then add payment integration (see [PAYMENT_GATEWAY.md](PAYMENT_GATEWAY.md)) using these URLs.
+You can then add payment integration (see [PAYMENT_GATEWAY.md](PAYMENT_GATEWAY.md)) using these URLs. To confirm the frontend is reaching the backend, see [VERIFY_DEPLOYMENT_CONNECTION.md](VERIFY_DEPLOYMENT_CONNECTION.md).
+
+If you use **Option 4** (proxy), the backend URL in `vercel.json` must match your deployed backend. If you change backend host (e.g. new Railway project), update the `destination` in `vercel.json` and redeploy the frontend.

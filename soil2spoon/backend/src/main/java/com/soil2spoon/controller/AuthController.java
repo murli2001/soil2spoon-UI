@@ -60,11 +60,16 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        var resetLink = authService.forgotPassword(request.getEmail());
-        var body = new java.util.HashMap<String, Object>();
-        body.put("message", "If an account exists with this email, you will receive a password reset link.");
-        resetLink.ifPresent(link -> body.put("resetLink", link));
-        return ResponseEntity.ok(body);
+        try {
+            var resetLink = authService.forgotPassword(request.getEmail());
+            var body = new java.util.HashMap<String, Object>();
+            body.put("message", "If an account exists with this email, you will receive a password reset link.");
+            resetLink.ifPresent(link -> body.put("resetLink", link));
+            return ResponseEntity.ok(body);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Failed to send password reset email. Please try again later."));
+        }
     }
 
     @PostMapping("/reset-password")

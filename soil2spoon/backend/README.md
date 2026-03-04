@@ -4,7 +4,7 @@ Spring Boot API (Maven, embedded Tomcat) for Soil2Spoon.
 
 ## Prerequisites
 
-- Java 17+
+- Java 21+
 - Maven 3.6+
 
 ## Run (development)
@@ -20,10 +20,8 @@ mvn spring-boot:run
 1. Open the `backend` folder as a project (or ensure the backend module is in your project).
 2. Find `Soil2SpoonApplication.java` in the project tree.
 3. Right‑click it → **Run 'Soil2SpoonApplication'**, or click the green Run icon next to the `main` method.
-4.
-The server starts on http://localhost:8080. The default profile is `dev` (from 
-`application.properties`). 
-The server starts on http://localhost:8081. The default profile is `dev` (from `application.properties`).
+
+The server starts on **http://localhost:8081**. The default profile is `dev` (from `application.properties`).
 
 To **change the profile in IntelliJ**:
 - **Run** → **Edit Configurations** → select your **Soil2SpoonApplication** run configuration.
@@ -58,7 +56,7 @@ To **change the profile in IntelliJ**:
   - **Products:** `POST /api/admin/products`, `PUT /api/admin/products/{id}`, `DELETE /api/admin/products/{id}`, `DELETE /api/admin/products/{productId}/reviews/{reviewId}`
   - **Users:** `GET /api/admin/users`, `GET /api/admin/users/{id}`, `PUT /api/admin/users/{id}/role`, `PUT /api/admin/users/{id}/reset-password`, `PUT /api/admin/users/{id}/enable`, `PUT /api/admin/users/{id}/disable`, `DELETE /api/admin/users/{id}`
 - **Dev test user:** `test@soil2spoon.com` / `password123` (only when running with `dev` profile)
-- **Dev admin user:** `admin@soil2spoon.com` / `admin@1234` — created automatically on every dev startup if missing. Full admin rights: categories CRUD, products CRUD, user management (list, change role, reset password, enable/disable, soft delete).
+- **Dev admin user:** `admin@soil2spoon.com` / `admin123` — created automatically on every dev startup if missing. Full admin rights: categories CRUD, products CRUD, user management (list, change role, reset password, enable/disable, soft delete).
 - H2 console (dev): http://localhost:8081/h2-console (JDBC URL: `jdbc:h2:mem:soil2spoon`)
 
 Uses the `dev` profile: H2 in-memory DB, CORS allowed for `http://localhost:5173`.
@@ -612,86 +610,6 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
     "image": "https://...",
     "fallbackImage": "https://...",
     "quantity": 1
-  }
-]
-```
-
-**Response:** `401 Unauthorized` if the token is missing or invalid.
-
----
-
-### 15. Orders — Create order (checkout)
-
-**Endpoint:** `POST /api/orders`  
-**Auth:** Required. Send the token in the `Authorization: Bearer <token>` header.
-
-Creates an order from the current user's cart and clears the cart. No request body.
-
-**Request:**
-```http
-POST /api/orders HTTP/1.1
-Host: localhost:8081
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
-```
-
-**Response:** `201 Created`
-```json
-{
-  "id": "1",
-  "orderDate": "2025-02-18T12:00:00Z",
-  "totalAmount": 797,
-  "status": "PENDING",
-  "items": [
-    {
-      "productId": "1",
-      "name": "Garlic Paste",
-      "slug": "garlic-paste",
-      "price": 299,
-      "quantity": 2
-    },
-    {
-      "productId": "3",
-      "name": "Garlic Powder",
-      "slug": "garlic-powder",
-      "price": 199,
-      "quantity": 1
-    }
-  ]
-}
-```
-
-**Response:** `400 Bad Request` if cart is empty
-```json
-{
-  "message": "Cart is empty"
-}
-```
-
-**Response:** `401 Unauthorized` if the token is missing or invalid.
-
----
-
-### 16. Orders — List my orders
-
-**Endpoint:** `GET /api/orders`  
-**Auth:** Required. Send the token in the `Authorization: Bearer <token>` header.
-
-**Request:**
-```http
-GET /api/orders HTTP/1.1
-Host: localhost:8081
-Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
-```
-
-**Response:** `200 OK` — array of orders (newest first), each with the same shape as the create-order response.
-```json
-[
-  {
-    "id": "1",
-    "orderDate": "2025-02-18T12:00:00Z",
-    "totalAmount": 797,
-    "status": "PENDING",
-    "items": [...]
   }
 ]
 ```

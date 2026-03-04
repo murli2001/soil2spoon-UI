@@ -21,12 +21,22 @@ public class EmailService {
     @Value("${app.frontend.base-url:}")
     private String frontendBaseUrl;
 
+    @Value("${spring.mail.host:}")
+    private String mailHost;
+
     @Value("${spring.mail.username:}")
     private String mailUsername;
 
     /**
-     * Sends a password reset email with a link. Only sends if mail is configured.
-     * When mail is not configured, returns the reset link so the API can return it to the client (e.g. for dev/testing).
+     * Returns true if SMTP is configured (host and username set). When true, emails are actually sent.
+     */
+    public boolean isMailConfigured() {
+        return mailHost != null && !mailHost.isBlank() && mailUsername != null && !mailUsername.isBlank();
+    }
+
+    /**
+     * Sends a password reset email with a link. Only sends if mail is configured (SPRING_MAIL_HOST and SPRING_MAIL_USERNAME).
+     * When mail is not configured, logs the reset link and returns it for dev/testing.
      */
     public SendResult sendPasswordResetEmail(String toEmail, String resetToken) {
         if (frontendBaseUrl == null || frontendBaseUrl.isBlank()) {
@@ -35,12 +45,13 @@ public class EmailService {
         }
         String resetLink = frontendBaseUrl.replaceAll("/$", "") + "/reset-password?token=" + resetToken;
 
-        if (mailUsername == null || mailUsername.isBlank()) {
-            log.info("Password reset link (mail not configured): {}", resetLink);
+        if (!isMailConfigured()) {
+            log.info("Password reset link (mail not configured — set SPRING_MAIL_HOST and SPRING_MAIL_USERNAME): {}", resetLink);
             return new SendResult(false, resetLink);
         }
 
         try {
+            log.info("Sending password reset email to {}", toEmail);
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
             helper.setTo(toEmail);
