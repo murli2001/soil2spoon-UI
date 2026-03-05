@@ -6,10 +6,13 @@
  * Set VITE_API_URL in .env (e.g. http://localhost:8081) or it defaults to same origin.
  */
 const getBaseUrl = () => {
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL.replace(/\/$/, '')
+  const raw = import.meta.env.VITE_API_URL
+  if(!raw) return ''
+  let base = String(raw).trim().replace(/\/$/, '')
+  if(base && !/^https?:\/\//.test(base)) {
+    base = `https://${base}`
   }
-  return ''
+  return base
 }
 
 let getToken = () => null
