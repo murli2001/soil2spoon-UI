@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://soil2spoon.up.railway.app/api/:path*"
+      "destination": "http://ec2-13-206-102-55.ap-south-1.compute.amazonaws.com:8081/api/:path*"
     }
   ]
 }
