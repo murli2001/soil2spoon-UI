@@ -17,6 +17,10 @@ dist-ssr
 .env.local
 .env.*.local
 
+# SSH keys (do not commit)
+s2s_temp
+s2s_temp.pub
+
 # Local AI / terminal output
 .ai/
 
