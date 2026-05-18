@@ -29,4 +29,21 @@ public class ProductRequest {
     private Boolean trending;
     private ProductHighlightsRequest highlights;
     private ProductInformationRequest information;
+
+    /** Catalog discount on MRP/list (0–100). */
+    private Integer catalogDiscountPercent;
+
+    /** ₹ shipping contribution per qty unit toward order checkout total. */
+    private Integer shippingAmountPerUnit;
+
+    /** ₹ marketplace fee per qty unit toward order checkout total. */
+    private Integer marketplaceFeePerUnit;
+
+    /** Tax % applied to discounted goods portion of line (0–100). */
+    private Integer taxPercent;
+
+    /**
+     * Sellable units on hand. {@code null} = not tracked (unlimited).
+     */
+    private Integer stockQuantity;
 }

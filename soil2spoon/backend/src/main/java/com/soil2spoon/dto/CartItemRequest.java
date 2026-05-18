@@ -16,4 +16,7 @@ public class CartItemRequest {
 
     @Min(1)
     private int quantity = 1;
+
+    /** When set, quantity must be a multiple of {@link com.soil2spoon.domain.PricingTier#getMinQty()} for this tier. */
+    private Long pricingTierId;
 }

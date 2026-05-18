@@ -8,17 +8,21 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.soil2spoon.domain.Category;
+import com.soil2spoon.domain.Coupon;
+import com.soil2spoon.domain.CouponDiscountType;
 import com.soil2spoon.domain.Product;
 import com.soil2spoon.domain.ProductHighlights;
 import com.soil2spoon.domain.Review;
 import com.soil2spoon.domain.User;
 import com.soil2spoon.repository.CartItemRepository;
 import com.soil2spoon.repository.CategoryRepository;
+import com.soil2spoon.repository.CouponRepository;
 import com.soil2spoon.repository.OrderRepository;
 import com.soil2spoon.repository.ProductRepository;
 import com.soil2spoon.repository.ReviewRepository;
@@ -28,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 
 @Component
 @Profile("dev")
+@Order(10)
 @RequiredArgsConstructor
 public class DevDataLoader implements ApplicationRunner {
 
@@ -40,6 +45,7 @@ public class DevDataLoader implements ApplicationRunner {
     private final ReviewRepository reviewRepository;
     private final OrderRepository orderRepository;
     private final CartItemRepository cartItemRepository;
+    private final CouponRepository couponRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -49,6 +55,7 @@ public class DevDataLoader implements ApplicationRunner {
             reviewRepository.deleteAll();
             orderRepository.deleteAll();
             cartItemRepository.deleteAll();
+            couponRepository.deleteAllInBatch();
             productRepository.deleteAll();
             userRepository.deleteAll();
             categoryRepository.deleteAll();
@@ -88,7 +95,7 @@ public class DevDataLoader implements ApplicationRunner {
                 .originalPrice(349)
                 .category(pastes)
                 .rating(4.8)
-                .reviewCount(1247)
+                .reviewCount(0)
                 .netQty("1 pack (200 g)")
                 .image(cloudinaryBase + "/garlic-paste_vgxtgb.png")
                 .images(List.of(cloudinaryBase + "/garlic-paste_vgxtgb.png"))
@@ -97,6 +104,8 @@ public class DevDataLoader implements ApplicationRunner {
                 .featured(true)
                 .trending(true)
                 .highlights(pasteHighlights)
+                .catalogDiscountPercent(14)
+                .stockQuantity(100)
                 .build());
 
         ProductHighlights ggPasteHighlights = ProductHighlights.builder()
@@ -119,7 +128,7 @@ public class DevDataLoader implements ApplicationRunner {
                 .originalPrice(null)
                 .category(pastes)
                 .rating(4.9)
-                .reviewCount(892)
+                .reviewCount(0)
                 .netQty("1 pack (200 g)")
                 .image(cloudinaryBase + "/ginger-garlic-paste_z7nfu9.png")
                 .images(List.of(
@@ -130,6 +139,8 @@ public class DevDataLoader implements ApplicationRunner {
                 .featured(true)
                 .trending(true)
                 .highlights(ggPasteHighlights)
+                .catalogDiscountPercent(0)
+                .stockQuantity(100)
                 .build());
 
         ProductHighlights powderHighlights = ProductHighlights.builder()
@@ -152,7 +163,7 @@ public class DevDataLoader implements ApplicationRunner {
                 .originalPrice(null)
                 .category(powders)
                 .rating(4.9)
-                .reviewCount(2103)
+                .reviewCount(0)
                 .netQty("1 pack (100 g)")
                 .image(cloudinaryBase + "/garlic-powder_bcxrih.png")
                 .images(List.of(cloudinaryBase + "/garlic-powder_bcxrih.png"))
@@ -161,6 +172,8 @@ public class DevDataLoader implements ApplicationRunner {
                 .featured(true)
                 .trending(true)
                 .highlights(powderHighlights)
+                .catalogDiscountPercent(0)
+                .stockQuantity(100)
                 .build());
 
         ProductHighlights chilliHighlights = ProductHighlights.builder()
@@ -183,7 +196,7 @@ public class DevDataLoader implements ApplicationRunner {
                 .originalPrice(249)
                 .category(spices)
                 .rating(4.4)
-                .reviewCount(1892)
+                .reviewCount(0)
                 .netQty("1 pack (100 g)")
                 .image(cloudinaryBase + "/red-chilli-powder_upaodo.png")
                 .images(List.of(cloudinaryBase + "/red-chilli-powder_upaodo.png"))
@@ -192,7 +205,28 @@ public class DevDataLoader implements ApplicationRunner {
                 .featured(false)
                 .trending(true)
                 .highlights(chilliHighlights)
+                .catalogDiscountPercent(20)
+                .stockQuantity(100)
                 .build());
+
+        if (couponRepository.count() == 0) {
+            couponRepository.saveAll(List.of(
+                    Coupon.builder()
+                            .code("SAVE10")
+                            .discountType(CouponDiscountType.PERCENT)
+                            .discountValue(10)
+                            .maxDiscount(200)
+                            .minOrderValue(100)
+                            .active(true)
+                            .build(),
+                    Coupon.builder()
+                            .code("FLAT50")
+                            .discountType(CouponDiscountType.FLAT)
+                            .discountValue(50)
+                            .minOrderValue(200)
+                            .active(true)
+                            .build()));
+        }
 
         if (reviewRepository.count() == 0) {
             Product garlicPaste = productRepository.findBySlug("garlic-paste").orElseThrow();

@@ -28,6 +28,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailService emailService;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional
     public AuthResponse register(SignupRequest request) {
@@ -96,6 +97,7 @@ public class AuthService {
         user.setResetTokenExpiry(null);
         user.setUpdatedAt(Instant.now());
         userRepository.save(user);
+        refreshTokenService.revokeAllForUser(user.getId());
     }
 
     private static UserResponse toUserResponse(User user) {

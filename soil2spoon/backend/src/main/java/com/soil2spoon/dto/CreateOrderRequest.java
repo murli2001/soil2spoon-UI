@@ -20,4 +20,7 @@ public class CreateOrderRequest {
 
     /** Selected payment method (e.g. COD, CARD, UPI). For display only; no processing. */
     private String paymentMethod;
+
+    /** Optional coupon code evaluated at checkout. */
+    private String couponCode;
 }

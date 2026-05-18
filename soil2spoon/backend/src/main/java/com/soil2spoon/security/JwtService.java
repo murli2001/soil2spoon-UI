@@ -1,10 +1,9 @@
 package com.soil2spoon.security;
 
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.security.SignatureException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -12,11 +11,14 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
+import io.jsonwebtoken.JwtParser;
+
 @Service
 public class JwtService {
 
     private final SecretKey key;
     private final long expirationMs;
+    private final JwtParser jwtParser;
 
     public JwtService(
             @Value("${app.jwt.secret}") String secret,
@@ -27,6 +29,10 @@ public class JwtService {
         }
         this.key = Keys.hmacShaKeyFor(keyBytes);
         this.expirationMs = expirationMs;
+        this.jwtParser = Jwts.parser()
+                .verifyWith(key)
+                .clockSkewSeconds(120)
+                .build();
     }
 
     public String generateToken(String email, Long userId) {
@@ -42,18 +48,14 @@ public class JwtService {
     }
 
     public Claims parseToken(String token) {
-        return Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return jwtParser.parseSignedClaims(token).getPayload();
     }
 
     public boolean isValid(String token) {
         try {
             parseToken(token);
             return true;
-        } catch (ExpiredJwtException | SignatureException | IllegalArgumentException e) {
+        } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
     }
