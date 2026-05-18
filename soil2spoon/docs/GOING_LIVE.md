@@ -53,7 +53,7 @@ Simple split: backend + DB config on Railway, frontend on Vercel. No need for Ra
    - Build Command: `npm run build`
    - Output Directory: `dist`
 4. **Environment Variables** → add:
-   - `VITE_API_URL` = your **backend URL** from Step 1 (e.g. `https://soil2spoon-backend.up.railway.app`) — no trailing slash.
+   - `VITE_API_URL` = your **backend URL** from Step 1 (e.g. `https://soil2spoon-backend.up.railway.app`) — must include `https://`, no trailing slash.
 5. **Deploy**. Note the frontend URL (e.g. `https://soil2spoon.vercel.app`).
 
 ### Step 3: Wire backend to frontend
@@ -168,3 +168,5 @@ You’ll have:
 You can then add payment integration (see [PAYMENT_GATEWAY.md](PAYMENT_GATEWAY.md)) using these URLs. To confirm the frontend is reaching the backend, see [VERIFY_DEPLOYMENT_CONNECTION.md](VERIFY_DEPLOYMENT_CONNECTION.md).
 
 If you use **Option 4** (proxy), the backend URL in `vercel.json` must match your deployed backend. If you change backend host (e.g. new Railway project), update the `destination` in `vercel.json` and redeploy the frontend.
+
+**Troubleshooting:** If API calls return 404 and the request URL in DevTools looks like `https://your-vercel-domain.vercel.app/your-backend-host.up.railway.app/api/...`, the backend host was used as a path. With Option 1, set `VITE_API_URL` to the **full** URL including `https://` (e.g. `https://soil2spoon.up.railway.app`). With Option 4, leave `VITE_API_URL` unset on Vercel.
