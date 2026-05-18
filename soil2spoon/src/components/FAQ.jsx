@@ -17,7 +17,7 @@ export default function FAQ({ faqs, id: sectionId, bannerImage, bannerAlt = '' }
       <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-2 lg:gap-16">
         {/* Left: image */}
         <div className="s2s-faq-banner order-2 flex items-center justify-center lg:order-1">
-          <img src="https://res.cloudinary.com/ddhzj2jfw/image/upload/v1772095977/faq_banner_yuq9mi.png" alt="FAQ Banner" className="s2s-faq-banner-img h-full min-h-[240px] w-full rounded-2xl object-cover" />
+          <img src="https://res.cloudinary.com/ddhzj2jfw/image/upload/v1777651237/FAQ_Cover_fl6a5v.png" alt="FAQ Banner" className="s2s-faq-banner-img h-full min-h-[240px] w-full rounded-2xl object-cover" />
         </div>
 
         {/* Right: FAQs */}

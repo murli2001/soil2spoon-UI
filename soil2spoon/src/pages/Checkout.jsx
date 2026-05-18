@@ -1,10 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useCart } from '../context/CartContext'
 import { useAuthState } from '../context/AuthContext'
 import { createOrder } from '../api/orders'
+import { getActiveCouponByCode } from '../api/coupons'
 import { getAddresses, createAddress, updateAddress as updateAddressApi, deleteAddress } from '../api/addresses'
+
+/** Matches store policy (see FAQs / shipping content): free over this, else flat delivery. */
+const FREE_SHIPPING_MIN_RUPEES = 499
+const FLAT_DELIVERY_ESTIMATE_RUPEES = 49
 
 const PAYMENT_OPTIONS = [
   { id: 'cod', label: 'Cash on Delivery (COD)', value: 'COD' },
@@ -210,6 +215,9 @@ export default function Checkout() {
   const [placing, setPlacing] = useState(false)
   const [orderError, setOrderError] = useState('')
   const [addressListError, setAddressListError] = useState('')
+  const [couponCode, setCouponCode] = useState('')
+  const [couponLookupError, setCouponLookupError] = useState('')
+  const [couponDetails, setCouponDetails] = useState(null)
 
   useEffect(() => {
     if (!user) {
@@ -234,6 +242,32 @@ export default function Checkout() {
     return () => { cancelled = true }
   }, [user])
 
+  const deliveryCharge = useMemo(
+    () => (cartTotal >= FREE_SHIPPING_MIN_RUPEES ? 0 : FLAT_DELIVERY_ESTIMATE_RUPEES),
+    [cartTotal],
+  )
+
+  const couponMeetsMinimum = useMemo(() => {
+    if (!couponDetails) return false
+    return cartTotal >= (couponDetails.minOrderValue ?? 0)
+  }, [couponDetails, cartTotal])
+
+  const flatCouponDiscount = useMemo(() => {
+    if (!couponDetails || !couponMeetsMinimum) return 0
+    if (couponDetails.discountType !== 'FLAT') return 0
+    const v = Number(couponDetails.discountValue) || 0
+    return Math.min(Math.max(0, v), cartTotal)
+  }, [couponDetails, couponMeetsMinimum, cartTotal])
+
+  const estimatedTotal = useMemo(
+    () => Math.max(0, cartTotal + deliveryCharge - flatCouponDiscount),
+    [cartTotal, deliveryCharge, flatCouponDiscount],
+  )
+
+  const hasPercentCoupon = Boolean(
+    couponDetails && couponMeetsMinimum && couponDetails.discountType === 'PERCENT',
+  )
+
   const updateAddress = (field, value) => {
     setAddress((prev) => ({ ...prev, [field]: value }))
     setSelectedAddressId(null)
@@ -248,6 +282,19 @@ export default function Checkout() {
     setSelectedAddressId(null)
     setAddress(initialAddress)
     setShowNewAddressForm(true)
+  }
+
+  const applyCouponCheck = async () => {
+    setCouponLookupError('')
+    setCouponDetails(null)
+    const c = couponCode.trim()
+    if (!c) return
+    try {
+      const d = await getActiveCouponByCode(c)
+      setCouponDetails(d)
+    } catch (err) {
+      setCouponLookupError(err.body?.message || err.message || 'Coupon not valid')
+    }
   }
 
   const refreshAddresses = () => {
@@ -329,10 +376,12 @@ export default function Checkout() {
         })
       }
       const selectedPayment = PAYMENT_OPTIONS.find((o) => o.id === paymentMethod)?.value || 'COD'
-      await createOrder({
+      const body = {
         ...address,
         paymentMethod: selectedPayment,
-      })
+        ...(couponCode.trim() ? { couponCode: couponCode.trim().toUpperCase() } : {}),
+      }
+      await createOrder(body)
       clearCart()
       navigate('/dashboard')
     } catch (err) {
@@ -611,29 +660,117 @@ export default function Checkout() {
             <h2 className="text-lg font-bold text-[var(--color-primary)]">Order summary</h2>
             <ul className="mt-4 max-h-48 space-y-2 overflow-y-auto border-t border-[var(--color-border-subtle)] pt-4">
               {cart.map((item) => (
-                <li key={item.id} className="flex justify-between text-sm">
-                  <span className="text-[var(--color-text)]">
-                    {item.name} × {item.quantity}
-                  </span>
-                  <span className="font-medium text-[var(--color-text)]">
-                    ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                <li key={item.id} className="flex justify-between gap-3 text-sm">
+                  <div className="min-w-0">
+                    <span className="text-[var(--color-text)]">
+                      {item.name} × {item.quantity}
+                    </span>
+                    <p className="mt-0.5 text-xs text-[var(--color-text-tertiary)]">
+                      ₹{(item.price ?? 0).toLocaleString('en-IN')} each
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-medium text-[var(--color-text)]">
+                    ₹{((item.price ?? 0) * item.quantity).toLocaleString('en-IN')}
                   </span>
                 </li>
               ))}
             </ul>
-            <div className="mt-4 space-y-2 border-t border-[var(--color-border-subtle)] pt-4 text-sm">
-              <div className="flex justify-between">
-                <span className="text-[var(--color-text-secondary)]">Subtotal</span>
-                <span className="font-medium text-[var(--color-text)]">₹{cartTotal.toLocaleString('en-IN')}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--color-text-secondary)]">Delivery</span>
-                <span className="font-medium text-[var(--color-text)]">FREE</span>
+            <div className="mt-5 border-t border-[var(--color-border-subtle)] pt-4">
+              <h3 className="text-sm font-semibold text-[var(--color-primary)]">Price details</h3>
+              <div className="mt-3 space-y-3 text-sm">
+                <div className="flex justify-between gap-4 text-[var(--color-text-secondary)]">
+                  <span>Subtotal</span>
+                  <span className="font-medium text-[var(--color-text)]">
+                    ₹{cartTotal.toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 text-[var(--color-text-secondary)]">
+                  <span>Delivery (estimate)</span>
+                  <span className="font-medium text-[var(--color-text)]">
+                    {deliveryCharge === 0
+                      ? 'FREE'
+                      : `₹${deliveryCharge.toLocaleString('en-IN')}`}
+                  </span>
+                </div>
+                {flatCouponDiscount > 0 && (
+                  <div className="flex justify-between gap-4 text-[var(--color-text-secondary)]">
+                    <span>
+                      Coupon ({couponDetails.code})
+                    </span>
+                    <span className="font-medium text-emerald-700">
+                      −₹{flatCouponDiscount.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                )}
+                {hasPercentCoupon && (
+                  <div className="flex justify-between gap-4 text-[var(--color-text-secondary)]">
+                    <span>Coupon ({couponDetails.code})</span>
+                    <span className="text-right font-medium text-[var(--color-text)]">
+                      {couponDetails.discountValue != null
+                        ? `${couponDetails.discountValue}% off MRP`
+                        : 'Applied on MRP'}
+                    </span>
+                  </div>
+                )}
+                <p className="text-xs leading-relaxed text-[var(--color-text-tertiary)]">
+                  Final amount may include per-item shipping, marketplace fees, and tax set in the catalog.
+                  {cartTotal < FREE_SHIPPING_MIN_RUPEES && (
+                    <>
+                      {' '}
+                      Add ₹{(FREE_SHIPPING_MIN_RUPEES - cartTotal).toLocaleString('en-IN')} more for free
+                      standard delivery on this estimate.
+                    </>
+                  )}
+                </p>
               </div>
             </div>
-            <div className="mt-4 flex justify-between border-t border-[var(--color-border-subtle)] pt-4 text-lg font-semibold">
-              <span>Order total</span>
-              <span className="text-[var(--color-text)]">₹{cartTotal.toLocaleString('en-IN')}</span>
+            <div className="mt-4 space-y-2 border-t border-[var(--color-border-subtle)] pt-4 text-sm">
+              <p className="text-xs leading-relaxed text-[var(--color-text-tertiary)]">
+                Use &quot;Check&quot; on a coupon to validate it. Flat discounts are included in the total
+                below; percentage coupons use MRP and are finalized when you place the order.
+              </p>
+              <div>
+                <label className="text-xs font-medium text-[var(--color-text-secondary)]">Coupon code</label>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                    placeholder="SAVE10"
+                    autoCapitalize="characters"
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => applyCouponCheck()}
+                    className="shrink-0 rounded-full border border-[var(--color-border)] px-3 py-2 text-xs font-medium text-[var(--color-text)]"
+                  >
+                    Check
+                  </button>
+                </div>
+                {couponLookupError && (
+                  <p className="mt-1 text-xs text-red-600">{couponLookupError}</p>
+                )}
+                {couponDetails && (
+                  <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                    {couponDetails.discountType === 'PERCENT'
+                      ? `${couponDetails.discountValue}% off MRP bucket`
+                      : `₹${Number(couponDetails.discountValue).toLocaleString('en-IN')} off`}{' '}
+                    · min order ₹{(couponDetails.minOrderValue ?? 0).toLocaleString('en-IN')}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="mt-4 flex flex-col gap-1 border-t border-[var(--color-border-subtle)] pt-4 text-lg font-semibold">
+              <div className="flex justify-between gap-4">
+                <span>Total (estimate)</span>
+                <span className="text-[var(--color-text)]">₹{estimatedTotal.toLocaleString('en-IN')}</span>
+              </div>
+              {hasPercentCoupon && (
+                <p className="text-right text-xs font-normal leading-snug text-[var(--color-text-tertiary)]">
+                  Percent coupon applies on MRP; payable total may be lower after you place the order.
+                </p>
+              )}
             </div>
             {orderError && <p className="mt-4 text-sm text-red-600">{orderError}</p>}
             {showAddressList ? (

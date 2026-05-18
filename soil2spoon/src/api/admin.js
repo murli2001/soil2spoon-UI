@@ -1,7 +1,7 @@
-import { fetchApi } from './client'
+import { fetchApi, fetchApiFormData } from './client'
 
 /**
- * Admin product CRUD. Requires admin auth (Bearer token with role ADMIN).
+ * Admin product CRUD. Requires admin JWT (cookie and/or Bearer).
  */
 export async function createProduct(body) {
   return fetchApi('/api/admin/products', { method: 'POST', body: JSON.stringify(body) })
@@ -20,6 +20,20 @@ export async function deleteProduct(id) {
  */
 export async function deleteReview(productId, reviewId) {
   return fetchApi(`/api/admin/products/${productId}/reviews/${reviewId}`, { method: 'DELETE' })
+}
+
+/**
+ * Upload a product image via backend → Cloudinary. Requires ADMIN and Cloudinary env on server.
+ * @param {File} file
+ * @returns {Promise<{ secureUrl: string, publicId?: string }>}
+ */
+export async function uploadAdminImage(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return fetchApiFormData('/api/admin/uploads/image', {
+    method: 'POST',
+    body: formData,
+  })
 }
 
 /**
@@ -75,4 +89,29 @@ export async function disableUser(id) {
 
 export async function deleteUser(id) {
   return fetchApi(`/api/admin/users/${id}`, { method: 'DELETE' })
+}
+
+/**
+ * Admin: list all orders (paged, newest first). Requires ADMIN role.
+ * @param {{ page?: number, size?: number }} [params]
+ */
+export async function getAdminOrders(params = {}) {
+  const { page = 0, size = 20 } = params
+  const q = new URLSearchParams()
+  q.set('page', page)
+  q.set('size', size)
+  q.set('sort', 'orderDate,desc')
+  return fetchApi(`/api/admin/orders?${q}`)
+}
+
+/**
+ * Admin: update order status (PENDING → CONFIRMED | CANCELLED, etc.). Requires ADMIN role.
+ * @param {string} id Order id
+ * @param {string} status PENDING | CONFIRMED | SHIPPED | DELIVERED | CANCELLED
+ */
+export async function updateOrderStatus(id, status) {
+  return fetchApi(`/api/admin/orders/${id}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ status }),
+  })
 }

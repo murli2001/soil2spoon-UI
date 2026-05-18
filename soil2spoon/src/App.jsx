@@ -11,10 +11,12 @@ const Login = lazy(() => import('./pages/Login'))
 const Signup = lazy(() => import('./pages/Signup'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const OrderDetail = lazy(() => import('./pages/OrderDetail'))
 const Addresses = lazy(() => import('./pages/Addresses'))
 const Admin = lazy(() => import('./pages/Admin'))
 const AdminCategories = lazy(() => import('./pages/AdminCategories'))
 const AdminUsers = lazy(() => import('./pages/AdminUsers'))
+const AdminOrders = lazy(() => import('./pages/AdminOrders'))
 const FAQs = lazy(() => import('./pages/FAQs'))
 const Contact = lazy(() => import('./pages/Contact'))
 const Shipping = lazy(() => import('./pages/Shipping'))
@@ -99,6 +101,14 @@ export default function App() {
             }
           />
           <Route
+            path="orders/:orderId"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <OrderDetail />
+              </Suspense>
+            }
+          />
+          <Route
             path="addresses"
             element={
               <Suspense fallback={<PageFallback />}>
@@ -127,6 +137,14 @@ export default function App() {
             element={
               <Suspense fallback={<PageFallback />}>
                 <AdminUsers />
+              </Suspense>
+            }
+          />
+          <Route
+            path="admin/orders"
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <AdminOrders />
               </Suspense>
             }
           />

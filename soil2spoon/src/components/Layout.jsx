@@ -8,12 +8,12 @@ import AddToCartToast from './AddToCartToast'
 
 function Layout() {
   return (
-    <div className="s2s-layout flex min-h-screen flex-col" data-section="layout">
+    <div className="s2s-layout flex min-h-screen flex-col overflow-x-hidden" data-section="layout">
       <ScrollToTop />
       <AnnouncementBar />
       <Navbar />
       <AddToCartToast />
-      <main id="main-content" className="s2s-main flex-1" data-section="main-content">
+      <main id="main-content" className="s2s-main min-w-0 w-full flex-1 overflow-x-hidden" data-section="main-content">
         <Outlet />
       </main>
       <Footer />

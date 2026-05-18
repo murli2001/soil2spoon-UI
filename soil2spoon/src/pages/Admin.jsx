@@ -4,6 +4,7 @@ import { useAuthState } from '../context/AuthContext'
 import { getCategories } from '../api/products'
 import { getProducts } from '../api/products'
 import * as adminApi from '../api/admin'
+import AdminNav from '../components/AdminNav'
 
 const emptyHighlights = () => ({
   brand: '',
@@ -28,6 +29,31 @@ const emptyInformation = () => ({
   shelfLife: '',
 })
 
+function parseRupee0(raw) {
+  const s = String(raw ?? '').trim()
+  if (s === '') return 0
+  const n = parseInt(s, 10)
+  if (!Number.isFinite(n) || n < 0) return 0
+  return n
+}
+
+function parsePct0(raw) {
+  const s = String(raw ?? '').trim()
+  if (s === '') return 0
+  const n = parseInt(s, 10)
+  if (!Number.isFinite(n)) return 0
+  return Math.min(100, Math.max(0, n))
+}
+
+/** Blank → unlimited (null); non-negative integer otherwise. */
+function parseOptionalStock(raw) {
+  const s = String(raw ?? '').trim()
+  if (s === '') return null
+  const n = parseInt(s, 10)
+  if (!Number.isFinite(n) || n < 0) return null
+  return n
+}
+
 export default function Admin() {
   const { user } = useAuthState()
   const navigate = useNavigate()
@@ -38,19 +64,26 @@ export default function Admin() {
   const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [uploadingImageIndex, setUploadingImageIndex] = useState(null)
+  const [imageUploadError, setImageUploadError] = useState(null)
   const [form, setForm] = useState({
     name: '',
     slug: '',
     price: '',
     originalPrice: '',
+    catalogDiscountPercent: '',
+    shippingAmountPerUnit: '',
+    marketplaceFeePerUnit: '',
+    taxPercent: '',
     categoryId: 'pastes',
-    image: '',
+    images: [''],
     description: '',
     netQty: '',
     featured: false,
     trending: false,
     highlights: emptyHighlights(),
     information: emptyInformation(),
+    stockQuantity: '',
   })
 
   useEffect(() => {
@@ -93,15 +126,21 @@ export default function Admin() {
       slug: '',
       price: '',
       originalPrice: '',
+      catalogDiscountPercent: '',
+      shippingAmountPerUnit: '',
+      marketplaceFeePerUnit: '',
+      taxPercent: '',
       categoryId: categories[0]?.id ?? 'pastes',
-      image: '',
+      images: [''],
       description: '',
       netQty: '',
       featured: false,
       trending: false,
       highlights: emptyHighlights(),
       information: emptyInformation(),
+      stockQuantity: '',
     })
+    setImageUploadError(null)
     setFormOpen(true)
   }
 
@@ -109,13 +148,22 @@ export default function Admin() {
     setEditingId(p.id)
     const h = p.highlights ?? {}
     const i = p.information ?? {}
+    const imgs = Array.isArray(p.images) && p.images.length > 0
+      ? [...p.images]
+      : (p.image ? [p.image] : [''])
     setForm({
       name: p.name ?? '',
       slug: p.slug ?? '',
       price: p.price ?? '',
       originalPrice: p.originalPrice ?? '',
+      catalogDiscountPercent: p.catalogDiscountPercent != null ? String(p.catalogDiscountPercent) : '',
+      shippingAmountPerUnit:
+        p.shippingAmountPerUnit != null ? String(p.shippingAmountPerUnit) : '',
+      marketplaceFeePerUnit:
+        p.marketplaceFeePerUnit != null ? String(p.marketplaceFeePerUnit) : '',
+      taxPercent: p.taxPercent != null ? String(p.taxPercent) : '',
       categoryId: p.category ?? 'pastes',
-      image: p.image ?? '',
+      images: imgs,
       description: p.description ?? '',
       netQty: p.netQty ?? '',
       featured: !!p.featured,
@@ -142,7 +190,9 @@ export default function Admin() {
         countryOfOrigin: i.countryOfOrigin ?? '',
         shelfLife: i.shelfLife ?? '',
       },
+      stockQuantity: p.stockQuantity != null ? String(p.stockQuantity) : '',
     })
+    setImageUploadError(null)
     setFormOpen(true)
   }
 
@@ -151,19 +201,26 @@ export default function Admin() {
     setSaving(true)
     setError(null)
     try {
+      const catalogueImages = form.images.map((s) => s.trim()).filter(Boolean)
       const payload = {
         name: form.name.trim(),
         slug: form.slug.trim() || form.name.trim().toLowerCase().replace(/\s+/g, '-'),
         price: form.price === '' ? 0 : parseInt(form.price, 10),
         originalPrice: form.originalPrice === '' ? null : parseInt(form.originalPrice, 10),
+        catalogDiscountPercent: parsePct0(form.catalogDiscountPercent),
+        shippingAmountPerUnit: parseRupee0(form.shippingAmountPerUnit),
+        marketplaceFeePerUnit: parseRupee0(form.marketplaceFeePerUnit),
+        taxPercent: parsePct0(form.taxPercent),
         categoryId: form.categoryId || 'pastes',
-        image: form.image.trim() || null,
+        image: catalogueImages[0] || null,
+        images: catalogueImages.length > 0 ? catalogueImages : undefined,
         description: form.description.trim() || null,
         netQty: form.netQty.trim() || null,
         featured: form.featured,
         trending: form.trending,
         highlights: form.highlights,
         information: form.information,
+        stockQuantity: parseOptionalStock(form.stockQuantity),
       }
       if (editingId) {
         await adminApi.updateProduct(editingId, payload)
@@ -190,6 +247,33 @@ export default function Admin() {
     }
   }
 
+  const handleProductImageFileChange = async (index, event) => {
+    const input = event.target
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setImageUploadError('Only image files are allowed.')
+      return
+    }
+    setUploadingImageIndex(index)
+    setImageUploadError(null)
+    try {
+      const data = await adminApi.uploadAdminImage(file)
+      const url = data?.secureUrl
+      if (url) {
+        setForm((f) => ({
+          ...f,
+          images: f.images.map((u, i) => (i === index ? url : u)),
+        }))
+      }
+    } catch (err) {
+      setImageUploadError(err?.body?.message || err?.message || 'Upload failed')
+    } finally {
+      setUploadingImageIndex(null)
+    }
+  }
+
   if (!user) return null
   if (user.role !== 'ADMIN') return null
 
@@ -200,6 +284,7 @@ export default function Admin() {
           ← Your Account
         </Link>
       </div>
+      <AdminNav />
       <h1 className="text-2xl font-semibold text-[var(--color-text)] mb-6">Admin – Products</h1>
       {error && (
         <div className="mb-4 rounded-lg bg-red-100 px-4 py-2 text-red-800" role="alert">
@@ -227,6 +312,7 @@ export default function Admin() {
                   <th className="px-4 py-2 font-medium text-[var(--color-text)]">Name</th>
                   <th className="px-4 py-2 font-medium text-[var(--color-text)]">Slug</th>
                   <th className="px-4 py-2 font-medium text-[var(--color-text)]">Price</th>
+                  <th className="px-4 py-2 font-medium text-[var(--color-text)]">Stock</th>
                   <th className="px-4 py-2 font-medium text-[var(--color-text)]">Category</th>
                   <th className="px-4 py-2 font-medium text-[var(--color-text)]">Actions</th>
                 </tr>
@@ -237,6 +323,9 @@ export default function Admin() {
                     <td className="px-4 py-2 text-[var(--color-text)]">{p.name}</td>
                     <td className="px-4 py-2 text-[var(--color-text-secondary)]">{p.slug}</td>
                     <td className="px-4 py-2 text-[var(--color-text)]">₹{p.price}</td>
+                    <td className="px-4 py-2 text-[var(--color-text-secondary)] tabular-nums">
+                      {p.stockQuantity != null ? p.stockQuantity : '∞'}
+                    </td>
                     <td className="px-4 py-2 text-[var(--color-text-secondary)]">{p.category}</td>
                     <td className="px-4 py-2">
                       <button
@@ -326,33 +415,146 @@ export default function Admin() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-[var(--color-text)]">Image URL</label>
+                <label className="block text-sm font-medium text-[var(--color-text)]">Stock (units)</label>
                 <input
-                  type="url"
-                  value={form.image}
-                  onChange={(e) => setForm((f) => ({ ...f, image: e.target.value }))}
+                  type="number"
+                  min="0"
+                  value={form.stockQuantity}
+                  onChange={(e) => setForm((f) => ({ ...f, stockQuantity: e.target.value }))}
                   className="mt-1 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-[var(--color-text)]"
-                  placeholder="https://res.cloudinary.com/... or direct image URL"
+                  placeholder="Leave blank for unlimited"
                 />
                 <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
-                  Use the <strong>direct image URL</strong>. For Cloudinary: open the asset → copy &quot;Secure URL&quot; or &quot;URL&quot; (starts with <code className="rounded bg-[var(--color-bg-muted)] px-1">res.cloudinary.com</code>), not the dashboard page link.
+                  Tracked SKUs decrement on checkout and restore if the order is cancelled while pending.
                 </p>
-                {form.image.trim() && (
-                  <div className="mt-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-2">
-                    <p className="mb-1 text-xs text-[var(--color-text-tertiary)]">Preview:</p>
-                    <img
-                      src={form.image.trim()}
-                      alt="Preview"
-                      className="max-h-32 w-full max-w-[12rem] rounded object-contain"
-                      onError={(e) => {
-                        e.target.style.display = 'none'
-                        const errEl = e.target.parentElement?.querySelector('[data-preview-error]')
-                        if (errEl) errEl.classList.remove('hidden')
-                      }}
+              </div>
+              <fieldset className="space-y-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-muted)]/30 p-4">
+                <legend className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+                  Checkout fees (per qty unit)
+                </legend>
+                <p className="text-xs text-[var(--color-text-tertiary)]">
+                  Shoppers do not enter these. Tax applies to each line&apos;s share of items after promotions.
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-[var(--color-text)]">Catalog discount %</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={form.catalogDiscountPercent}
+                      onChange={(e) => setForm((f) => ({ ...f, catalogDiscountPercent: e.target.value }))}
+                      className="mt-1 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-[var(--color-text)]"
+                      placeholder="0"
                     />
-                    <p data-preview-error className="hidden text-xs text-amber-600" role="status">Image failed to load. Use the direct image URL (e.g. Cloudinary Secure URL).</p>
                   </div>
+                  <div>
+                    <label className="block text-sm font-medium text-[var(--color-text)]">Tax %</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={form.taxPercent}
+                      onChange={(e) => setForm((f) => ({ ...f, taxPercent: e.target.value }))}
+                      className="mt-1 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-[var(--color-text)]"
+                      placeholder="0"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-[var(--color-text)]">Shipping ₹ / unit</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.shippingAmountPerUnit}
+                      onChange={(e) => setForm((f) => ({ ...f, shippingAmountPerUnit: e.target.value }))}
+                      className="mt-1 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-[var(--color-text)]"
+                      placeholder="0"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-[var(--color-text)]">Marketplace ₹ / unit</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.marketplaceFeePerUnit}
+                      onChange={(e) => setForm((f) => ({ ...f, marketplaceFeePerUnit: e.target.value }))}
+                      className="mt-1 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-[var(--color-text)]"
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
+              </fieldset>
+              <div>
+                <label className="block text-sm font-medium text-[var(--color-text)]">Photo catalogue</label>
+                <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
+                  Add or remove product images (admin only). First image is the main one (cards, listing). Paste a URL or upload a file (backend sends it to Cloudinary when CLOUDINARY_* env vars are set).
+                </p>
+                {imageUploadError && (
+                  <p className="mt-2 text-sm text-red-600" role="alert">
+                    {imageUploadError}
+                  </p>
                 )}
+                <div className="mt-2 space-y-3">
+                  {form.images.map((url, index) => (
+                    <div key={index} className="flex gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-muted)]/50 p-3">
+                      <div className="min-w-0 flex-1">
+                        <label className="block text-xs font-medium text-[var(--color-text-secondary)]">
+                          Image {index + 1}{index === 0 ? ' (main)' : ''}
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          id={`admin-product-image-file-${index}`}
+                          onChange={(e) => handleProductImageFileChange(index, e)}
+                        />
+                        <input
+                          type="url"
+                          value={url}
+                          onChange={(e) => setForm((f) => ({
+                            ...f,
+                            images: f.images.map((u, i) => (i === index ? e.target.value : u)),
+                          }))}
+                          className="mt-1 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text)]"
+                          placeholder="https://res.cloudinary.com/..."
+                        />
+                        {url.trim() && (
+                          <div className="mt-1.5 inline-block rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-2">
+                            <img src={url.trim()} alt="" className="max-h-24 rounded object-contain" onError={(e) => { e.target.style.display = 'none' }} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-col justify-start gap-2 pt-6">
+                        <button
+                          type="button"
+                          disabled={uploadingImageIndex !== null}
+                          onClick={() => document.getElementById(`admin-product-image-file-${index}`)?.click()}
+                          className="rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg)] hover:text-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:opacity-50"
+                        >
+                          {uploadingImageIndex === index ? 'Uploading…' : 'Upload file'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setForm((f) => ({
+                            ...f,
+                            images: f.images.length > 1 ? f.images.filter((_, i) => i !== index) : [''],
+                          }))}
+                          className="rounded-lg border border-[var(--color-border)] px-2 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-bg)] hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                          title="Remove image"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, images: [...f.images, ''] }))}
+                    className="w-full rounded-lg border-2 border-dashed border-[var(--color-border)] py-2.5 text-sm font-medium text-[var(--color-text-secondary)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                  >
+                    + Add another image
+                  </button>
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-[var(--color-text)]">Net qty</label>
@@ -483,14 +685,17 @@ export default function Admin() {
               <div className="mt-4 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setFormOpen(false)}
+                  onClick={() => {
+                    setFormOpen(false)
+                    setImageUploadError(null)
+                  }}
                   className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-text)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || uploadingImageIndex !== null}
                   className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
                 >
                   {saving ? 'Saving…' : editingId ? 'Update' : 'Create'}

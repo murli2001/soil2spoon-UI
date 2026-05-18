@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuthState } from '../context/AuthContext'
 import { getOrders } from '../api/orders'
+import { getOrderStatusLabel } from '../components/OrderStatusActions'
 
 function formatOrderDate(isoString) {
   if (!isoString) return '—'
@@ -34,22 +35,51 @@ function AccountCard({ to, icon, title, description }) {
   )
 }
 
+function ordersLoadErrorMessage(err) {
+  if (err.status === 401) {
+    return 'Your session has expired or is invalid. Sign in again to load your orders.'
+  }
+  return err.message || 'Failed to load orders'
+}
+
 export default function Dashboard() {
   const { user } = useAuthState()
+  const userId = user?.id ?? null
   const [orders, setOrders] = useState([])
-  const [loading, setLoading] = useState(false)
+  /** Starts true while logged in so we don’t briefly show empty state before the first fetch. */
+  const [loading, setLoading] = useState(() => Boolean(userId))
   const [error, setError] = useState(null)
   const isAdmin = user?.role === 'ADMIN'
 
   useEffect(() => {
-    if (!user) return
-    setLoading(true)
-    setError(null)
-    getOrders()
-      .then((data) => setOrders(Array.isArray(data) ? data : []))
-      .catch((err) => setError(err.message || 'Failed to load orders'))
-      .finally(() => setLoading(false))
-  }, [user])
+    if (!userId) {
+      setOrders([])
+      setError(null)
+      setLoading(false)
+      return
+    }
+    let cancelled = false
+
+    ;(async () => {
+      setLoading(true)
+      setError(null)
+
+      try {
+        const data = await getOrders()
+        if (!cancelled) setOrders(Array.isArray(data) ? data : [])
+      } catch (err) {
+        if (cancelled) return
+        setError(ordersLoadErrorMessage(err))
+        setOrders([])
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
 
   if (!user) {
     return (
@@ -114,6 +144,12 @@ export default function Dashboard() {
           {isAdmin && (
             <>
               <AccountCard
+                to="/admin/orders"
+                icon="📋"
+                title="Orders (admin)"
+                description="View every order, open details, and update fulfilment status."
+              />
+              <AccountCard
                 to="/admin"
                 icon="🛍️"
                 title="Manage Products"
@@ -141,42 +177,45 @@ export default function Dashboard() {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="s2s-dashboard-orders mt-12"
+        className="s2s-dashboard-orders mt-12 scroll-mt-24"
         data-section="order-history"
       >
         <h2 className="text-xl font-semibold text-[var(--color-primary)]">Order history</h2>
         {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         {loading ? (
           <p className="mt-4 text-[var(--color-text-tertiary)]">Loading orders…</p>
-        ) : orders.length === 0 ? (
+        ) : error ? null : orders.length === 0 ? (
           <p className="mt-4 text-[var(--color-text-secondary)]">You haven’t placed any orders yet.</p>
         ) : (
           <ul className="mt-4 space-y-4">
             {orders.map((order) => (
-              <li
-                key={order.id}
-                className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-soft)]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium text-[var(--color-text)]">
-                    Order #{order.id} · {formatOrderDate(order.orderDate)}
-                  </span>
+              <li key={order.id}>
+                <Link
+                  to={`/orders/${order.id}`}
+                  className="block rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-soft)] transition-all hover:border-[var(--color-primary)]/40 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-[var(--color-text)]">
+                      Order #{order.id} · {formatOrderDate(order.orderDate)}
+                    </span>
                   <span className="rounded-full bg-[var(--color-bg-muted)] px-3 py-1 text-sm font-medium text-[var(--color-text)]">
-                    {order.status}
+                    {getOrderStatusLabel(order.status)}
                   </span>
-                </div>
-                <p className="mt-2 text-lg font-semibold text-[var(--color-text)]">
-                  ₹{order.totalAmount?.toLocaleString('en-IN') ?? '—'}
-                </p>
-                {order.items?.length > 0 && (
-                  <ul className="mt-3 space-y-1 border-t border-[var(--color-border-subtle)] pt-3 text-sm text-[var(--color-text-secondary)]">
-                    {order.items.map((item, idx) => (
-                      <li key={idx}>
-                        {item.name} × {item.quantity} — ₹{(item.price * item.quantity).toLocaleString('en-IN')}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                  </div>
+                  <p className="mt-2 text-lg font-semibold text-[var(--color-text)]">
+                    ₹{order.totalAmount?.toLocaleString('en-IN') ?? '—'}
+                  </p>
+                  {order.items?.length > 0 && (
+                    <ul className="mt-3 space-y-1 border-t border-[var(--color-border-subtle)] pt-3 text-sm text-[var(--color-text-secondary)]">
+                      {order.items.map((item, idx) => (
+                        <li key={idx}>
+                          {item.name} × {item.quantity} — ₹{(item.price * item.quantity).toLocaleString('en-IN')}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-3 text-sm font-medium text-[var(--color-primary)]">View order details →</p>
+                </Link>
               </li>
             ))}
           </ul>

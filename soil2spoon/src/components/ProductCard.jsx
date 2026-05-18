@@ -6,10 +6,15 @@ import ProductImage from './ProductImage'
 
 function ProductCard({ product, index = 0 }) {
   const { cart, addToCart, updateQuantity, removeFromCart } = useCart()
-  const quantityInCart = useMemo(
-    () => cart.find((i) => i.id === product.id)?.quantity ?? 0,
-    [cart, product.id]
-  )
+  const cartLine = useMemo(() => cart.find((i) => i.id === product.id), [cart, product.id])
+  const quantityInCart = cartLine?.quantity ?? 0
+  const trackedCap = useMemo(() => {
+    const s = product.stockQuantity
+    if (s == null || !Number.isFinite(s)) return null
+    return Math.max(0, Math.floor(s))
+  }, [product.stockQuantity])
+  const outOfStock = trackedCap != null && trackedCap <= 0
+  const atCapacity = trackedCap != null && quantityInCart >= trackedCap
   const discount = useMemo(
     () =>
       product.originalPrice != null
@@ -20,23 +25,25 @@ function ProductCard({ product, index = 0 }) {
   const handleAddToCart = useCallback(
     (e) => {
       e.preventDefault()
+      if (outOfStock) return
       addToCart(product)
     },
-    [addToCart, product]
+    [addToCart, product, outOfStock]
   )
   const handleRemove = useCallback(
     (e) => {
       e.preventDefault()
-      removeFromCart(product.id)
+      removeFromCart(product.id, cartLine?.pricingTierId)
     },
-    [removeFromCart, product.id]
+    [removeFromCart, product.id, cartLine?.pricingTierId]
   )
   const handleIncrease = useCallback(
     (e) => {
       e.preventDefault()
-      updateQuantity(product.id, quantityInCart + 1)
+      if (outOfStock || atCapacity) return
+      updateQuantity(product.id, quantityInCart + 1, cartLine?.pricingTierId)
     },
-    [updateQuantity, product.id, quantityInCart]
+    [updateQuantity, product.id, quantityInCart, outOfStock, atCapacity, cartLine?.pricingTierId]
   )
 
   return (
@@ -52,7 +59,7 @@ function ProductCard({ product, index = 0 }) {
     >
       <Link to={`/products/${product.slug}`} className="s2s-product-card-link block overflow-hidden rounded-t-2xl">
         <motion.div
-          className="s2s-product-card-image-wrap aspect-square w-full overflow-hidden bg-[var(--color-bg-muted)]"
+          className="s2s-product-card-image-wrap aspect-[4/3] w-full overflow-hidden bg-[var(--color-bg-muted)]"
           whileHover={{ scale: 1.03 }}
           transition={{ duration: 0.3 }}
         >
@@ -64,8 +71,8 @@ function ProductCard({ product, index = 0 }) {
           />
         </motion.div>
       </Link>
-      <div className="s2s-product-card-body flex flex-1 flex-col p-5 sm:p-6">
-        <div className="s2s-product-card-badges mb-2 flex items-center gap-2">
+      <div className="s2s-product-card-body flex flex-1 flex-col p-4 sm:p-5">
+        <div className="s2s-product-card-badges mb-1.5 flex items-center gap-2">
           {discount > 0 && (
             <span className="rounded-lg bg-[var(--color-accent)]/15 px-2 py-0.5 text-xs font-medium text-[var(--color-accent)]">
               −{discount}%
@@ -76,23 +83,28 @@ function ProductCard({ product, index = 0 }) {
           </span>
         </div>
         <Link to={`/products/${product.slug}`} className="group/link">
-          <h3 className="font-semibold text-[var(--color-text)] transition-colors duration-300 group-hover/link:text-[var(--color-primary)] text-lg sm:text-xl">
+          <h3 className="font-semibold text-[var(--color-text)] transition-colors duration-300 group-hover/link:text-[var(--color-primary)] text-base sm:text-lg leading-snug">
             {product.name}
           </h3>
         </Link>
         <div className="mt-1 flex items-center gap-2">
           <span className="text-sm text-[var(--color-text-secondary)]">
-            ★ {product.rating} ({product.reviewCount})
+            ★ {product.rating ?? 0} ({product.reviewCount ?? 0})
           </span>
         </div>
-        <div className="s2s-product-card-actions mt-auto flex items-end justify-between gap-4 pt-4">
-          <div className="s2s-product-card-price flex items-baseline gap-2">
-            <span className="text-xl font-semibold text-[var(--color-text)]">
+        <div className="s2s-product-card-actions mt-auto flex items-end justify-between gap-3 pt-3">
+          <div className="s2s-product-card-price flex flex-col gap-0.5">
+            <span className="text-lg font-semibold tabular-nums text-[var(--color-text)]">
               ₹{product.price.toLocaleString('en-IN')}
             </span>
             {product.originalPrice != null && (
               <span className="text-sm text-[var(--color-text-tertiary)] line-through">
                 ₹{product.originalPrice.toLocaleString('en-IN')}
+              </span>
+            )}
+            {trackedCap != null && (
+              <span className={`text-xs ${outOfStock ? 'font-medium text-red-600' : 'text-[var(--color-text-tertiary)]'}`}>
+                {outOfStock ? 'Out of stock' : `${trackedCap} left`}
               </span>
             )}
           </div>
@@ -118,7 +130,8 @@ function ProductCard({ product, index = 0 }) {
               <button
                 type="button"
                 onClick={handleIncrease}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)]"
+                disabled={outOfStock || atCapacity}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-muted)] hover:text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="Add one more"
               >
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
@@ -129,11 +142,12 @@ function ProductCard({ product, index = 0 }) {
           ) : (
             <motion.button
               type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+              whileHover={{ scale: outOfStock ? 1 : 1.02 }}
+              whileTap={{ scale: outOfStock ? 1 : 0.98 }}
               transition={{ duration: 0.3 }}
+              disabled={outOfStock}
               onClick={handleAddToCart}
-              className="s2s-btn-secondary rounded-full px-4 py-2.5 text-sm font-semibold"
+              className="s2s-btn-secondary rounded-full px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
             >
               Add to cart
             </motion.button>

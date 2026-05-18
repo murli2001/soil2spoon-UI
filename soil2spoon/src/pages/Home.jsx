@@ -1,25 +1,44 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import ProductCard from '../components/ProductCard'
 import FAQ from '../components/FAQ'
 import { getFeaturedProducts, getTrendingProducts, getCategories } from '../api/products'
-import { getFaqs } from '../api/content'
+import { getFaqs, getHomeBanners, normalizeHomeBanners } from '../api/content'
 import { faqs as staticFaqs } from '../data/faqs'
+import { DEFAULT_HOME_BANNERS } from '../data/homeBanners'
+import HomeBannerCarousel from '../components/HomeBannerCarousel'
 
 export default function Home() {
-  const navigate = useNavigate()
   const [featured, setFeatured] = useState([])
   const [trending, setTrending] = useState([])
   const [categories, setCategories] = useState([])
   const [faqs, setFaqs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [bannerSlides, setBannerSlides] = useState(DEFAULT_HOME_BANNERS)
 
   useEffect(() => {
     let cancelled = false
     setLoading(true)
     setError(null)
+
+    getHomeBanners()
+      .then((raw) => {
+        const next = normalizeHomeBanners(raw)
+        if (!cancelled && next.length > 0) setBannerSlides(next)
+      })
+      .catch(() => {})
+
+    getFaqs()
+      .then((data) => {
+        if (!cancelled && Array.isArray(data)) setFaqs(data)
+        else if (!cancelled) setFaqs(staticFaqs)
+      })
+      .catch(() => {
+        if (!cancelled) setFaqs(staticFaqs)
+      })
+
     Promise.all([getFeaturedProducts(), getTrendingProducts(), getCategories()])
       .then(([feat, trend, cats]) => {
         if (!cancelled) {
@@ -34,62 +53,34 @@ export default function Home() {
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
-    return () => { cancelled = true }
-  }, [])
 
-  useEffect(() => {
-    let cancelled = false
-    getFaqs()
-      .then((data) => {
-        if (!cancelled && Array.isArray(data)) setFaqs(data)
-        else if (!cancelled) setFaqs(staticFaqs)
-      })
-      .catch(() => {
-        if (!cancelled) setFaqs(staticFaqs)
-      })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [])
-
-  const handleHeroClick = useCallback(() => navigate('/products'), [navigate])
 
   return (
-    <div className="s2s-page-home" data-page="home">
+    <div className="s2s-page-home min-w-0" data-page="home">
       {/* Promotion block — above hero */}
       <section
-        className="s2s-promo border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] px-4 py-3 sm:px-6 lg:px-8"
+        className="s2s-promo min-w-0 w-full overflow-hidden border-b border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] px-4 py-3 sm:px-6 lg:px-8"
         data-section="promotion"
       >
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-center text-sm text-[var(--color-text-secondary)]">
-          <span>🆓 Free shipping on orders over ₹499</span>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm text-[var(--color-text-secondary)]">
+          <span className="shrink-0">🆓 Free shipping on orders over ₹499</span>
           <span className="hidden sm:inline" aria-hidden>•</span>
-          <Link to="/products?category=spices" className="font-medium text-[var(--color-primary)] underline-offset-2 hover:underline">
+          <Link to="/products?category=spices" className="shrink-0 font-medium text-[var(--color-primary)] underline-offset-2 hover:underline">
             Shop spices
           </Link>
           <span className="hidden sm:inline" aria-hidden>•</span>
-          <Link to="/products?category=pickles" className="font-medium text-[var(--color-primary)] underline-offset-2 hover:underline">
-            New pickles in
+          <Link to="/products?category=pickles" className="shrink-0 font-medium text-[var(--color-primary)] underline-offset-2 hover:underline">
+            New pickles
           </Link>
         </div>
       </section>
 
-      {/* Banner section — clickable, goes to /products. Fixed size 1920×320px. */}
-      <section
-        className="s2s-hero s2s-banner relative h-[320px] w-full cursor-pointer overflow-hidden bg-[var(--color-bg)]"
-        data-section="banner"
-        onClick={handleHeroClick}
-        onKeyDown={(e) => e.key === 'Enter' && handleHeroClick(e)}
-        role="button"
-        tabIndex={0}
-        aria-label="Go to products"
-      >
-        <img
-          src="https://res.cloudinary.com/ddhzj2jfw/image/upload/v1771950601/banner_jeosb4.png"
-          alt=""
-          className="h-full w-full object-cover object-center"
-          width={1920}
-          height={320}
-        />
-      </section>
+      {/* Banner carousel — arrows on hover/focus; dots when multiple slides; URLs from API or fallback. */}
+      <HomeBannerCarousel slides={bannerSlides} />
 
       {/* Featured products */}
       <section className="s2s-featured s2s-textured-section border-t border-[var(--color-border-subtle)] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24" data-section="featured-products">
@@ -111,7 +102,7 @@ export default function Home() {
           {loading ? (
             <p className="text-center text-[var(--color-text-tertiary)]">Loading…</p>
           ) : (
-            <div className="s2s-featured-grid grid gap-6 sm:grid-cols-2 lg:grid-cols-4" data-section="featured-grid">
+            <div className="s2s-featured-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="featured-grid">
               {(Array.isArray(featured) ? featured : []).map((product, i) => (
                 <ProductCard key={product.id} product={product} index={i} />
               ))}
@@ -183,7 +174,7 @@ export default function Home() {
               View all
             </Link>
           </motion.div>
-          <div className="s2s-trending-grid grid gap-6 sm:grid-cols-2 lg:grid-cols-4" data-section="trending-grid">
+          <div className="s2s-trending-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="trending-grid">
             {!loading && (Array.isArray(trending) ? trending : []).map((product, i) => (
               <ProductCard key={product.id} product={product} index={i} />
             ))}

@@ -38,9 +38,13 @@
 @layer base {
   html {
     @apply antialiased;
+    overflow-x: hidden;
+    width: 100%;
   }
   body {
     @apply min-h-screen;
+    width: 100%;
+    overflow-x: hidden;
     background-color: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-body);
@@ -56,6 +60,9 @@
   }
   #root {
     outline: none;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
   }
 }
 
