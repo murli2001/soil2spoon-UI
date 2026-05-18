@@ -1,4 +1,27 @@
-# Files not to push to GitHub / not required
+# Git: what to push vs what to ignore
+
+This project uses **two** Git ignore files: [`.gitignore`](../.gitignore) at the repo root (frontend / shared) and [`backend/.gitignore`](../backend/.gitignore) for Java/Maven paths. Prefer this doc plus those files over memorizing paths.
+
+---
+
+## What to push to GitHub
+
+**Source and definitions**
+
+- **Frontend:** `src/`, `public/`, `index.html`, Vite/Tailwind/ESLint configs, `package.json`, **`package-lock.json`** (so installs are reproducible).
+- **Backend:** `backend/src/`, **`backend/pom.xml`**, **Maven Wrapper** (`backend/mvnw`, `backend/mvnw.cmd`, `backend/.mvn/`) unless your team excludes the wrapper deliberately.
+- **Shared:** `.gitignore`, `Dockerfile`(s), `docker-compose*.yml`, **`/.env.example`**, CI config under `.github/workflows/` when you add it.
+
+**Documentation**
+
+- Root [`README.md`](../README.md) and everything under [`docs/`](README.md) you intend to share (deployment guides, API docs, etc.).
+
+**Practice**
+
+- Commit **templates** (`*.example`, documented env var names)—not real `.env` values.
+- Optionally commit **`.vscode/extensions.json`** (root `.gitignore` allows it) so teammates get the same recommended extensions.
+
+---
 
 ## Do not push to GitHub
 
@@ -20,6 +43,17 @@ These contain secrets, build output, or local/IDE data. They are (or should be) 
 **Check before pushing:**  
 - Run `git status` and make sure no `.env` or `backend/target/` or `node_modules/` is staged.  
 - Use `.env.example` (and `backend` / `deploy` examples) as templates; never commit real keys.
+- Before important pushes, skim staged text for obvious secrets (e.g. long random strings that look like API keys, `password=`, `BEGIN PRIVATE KEY`).
+
+---
+
+## Gray areas (your team’s choice)
+
+| Topic | Guidance |
+|--------|----------|
+| **Coverage / test artifacts** | Folders like `coverage/`—often ignored; commit only if you want snapshots in-repo (uncommon). |
+| **Large binaries** | Prefer [Git LFS](https://git-lfs.com/) or external storage so the repo stays small. |
+| **Database dumps** | Never commit dumps with **real/production** customer data; sample fixtures are OK only if sanitized and deliberate. |
 
 ---
 
@@ -35,15 +69,15 @@ These can be omitted from the repo or deleted locally without breaking the app. 
 | **`.vscode/`** (except `extensions.json`) | Workspace settings; optional to share. |
 | **`backend/.idea/`** | IntelliJ project; not needed for build or deploy. |
 | **`docs/`** | Documentation is useful to push (e.g. `GOING_LIVE.md`, `PAYMENT_GATEWAY.md`). Only exclude if you keep truly private notes here. |
-| **`README.md`**, **`backend/README.md`** | Required for others to run the project; do push. |
+| **Root [`README.md`](../README.md)**, **[`docs/README.md`](README.md)**, **[`docs/backend/README.md`](backend/README.md)** | Required for others to run the project; do push. |
 | **`.env.example`** | Template without secrets; **do push** so others know which env vars to set. |
 
 ---
 
 ## Summary
 
-- **Do not push:** Anything with secrets (`.env`, `.env.local`), build output (`node_modules/`, `dist/`, `backend/target/`), IDE/OS files, logs, and local-only folders like `.ai/`.
-- **Do push:** Source code, `Dockerfile`, `.gitignore`, `.env.example`, `README.md`, and docs under `docs/` (e.g. `GOING_LIVE.md`, `PAYMENT_GATEWAY.md`).
+- **Push:** Application source (`src/`, `backend/src/`), lockfiles (`package-lock.json`), `pom.xml` and Maven wrapper, tracked Spring config that follows the project convention (secrets only via env in production — see [backend README](backend/README.md)), `Dockerfile`, `.gitignore`, `.env.example`, root `README.md`, and shared `docs/`.
+- **Do not push:** Secrets (`.env`, `.env.local`, `backend/.env`), build output (`node_modules/`, `dist/`, `backend/target/`), IDE/OS noise, logs, local-only folders like `.ai/`, and real DB dumps with sensitive data.
 
 ---
 

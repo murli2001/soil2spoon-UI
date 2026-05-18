@@ -2,10 +2,10 @@ import { fetchApi } from './client'
 
 /**
  * GET /api/cart — returns current user's cart (auth required).
- * @returns {Promise<Array<{ id: string, name: string, slug: string, price: number, image?: string, fallbackImage?: string, quantity: number }>>}
+ * @param {RequestInit} [fetchOptions] - optional fetch opts (e.g. `{ signal }` to abort).
  */
-export async function getCart() {
-  return fetchApi('/api/cart')
+export async function getCart(fetchOptions = {}) {
+  return fetchApi('/api/cart', fetchOptions)
 }
 
 /**

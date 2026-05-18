@@ -39,7 +39,7 @@ to:
 @Profile({"dev", "dev-pg"})
 ```
 
-So the seed runs for both `dev` (H2) and `dev-pg` (PostgreSQL).
+So the seed runs for both `dev` and `dev-pg` when those profiles are active.
 
 ### 1.3 Update `application-prod.properties`
 
@@ -51,7 +51,7 @@ So the seed runs for both `dev` (H2) and `dev-pg` (PostgreSQL).
 ### 1.4 Document env vars
 
 - **Root `.env.example`:** Add commented lines for `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, and `APP_CORS_ALLOWED_ORIGINS` (with short descriptions).
-- **`backend/README.md`:** In “Configuration and environment”, add a row for `application-dev-pg.properties` (when `dev-pg` is active, PostgreSQL + dev seed). In the env table, add `SPRING_DATASOURCE_*` and `APP_CORS_ALLOWED_ORIGINS`. Update “When to use which” to include “Local or dev deploy (PostgreSQL)” with `dev-pg`.
+- **`docs/backend/README.md`:** In “Configuration and environment”, add a row for `application-dev-pg.properties` (when `dev-pg` is active, PostgreSQL + dev seed). In the env table, add `SPRING_DATASOURCE_*` and `APP_CORS_ALLOWED_ORIGINS`. Update “When to use which” to include “Local or dev deploy (PostgreSQL)” with `dev-pg`.
 
 ---
 
@@ -120,7 +120,7 @@ List all vars used by Docker/deploy:
 
 ## 3. Documentation updates
 
-### 3.1 Root README.md
+### 3.1 docs/README.md (project overview)
 
 - **Table of contents:** Add links to “Running with PostgreSQL”, “Docker (local and dev deploy)”, “Deploying to Railway or Render (dev)”.
 - **New section: Running with PostgreSQL**
@@ -138,14 +138,14 @@ List all vars used by Docker/deploy:
   - If using `prod` profile: one-time seed by running backend once with `dev-pg` and the same DB URL (e.g. locally or one-off job), then run with `prod` afterward.
 - **Environment variables table:** Add rows for `SPRING_DATASOURCE_URL` / `USERNAME` / `PASSWORD` and `APP_CORS_ALLOWED_ORIGINS`.
 
-### 3.2 backend/README.md
+### 3.2 docs/backend/README.md
 
 - **Config table:** Add row for `application-dev-pg.properties` (when `dev-pg` is active).
 - **When to use which:** Add “Local or dev deploy (PostgreSQL)” → `dev-pg`; keep “Production” → `prod`.
 - **Env table:** Add `SPRING_DATASOURCE_*`, `APP_CORS_ALLOWED_ORIGINS`; mention `APP_DEV_SEED_FORCE` for dev/dev-pg.
 - **Populating the database:** Mention that seed runs for both `dev` and `dev-pg`; re-seed with `app.dev.seed.force` or `APP_DEV_SEED_FORCE`.
 - **New short section: Docker and deployment**  
-  - Backend has a Dockerfile; use with root `docker-compose.yml` or deploy image to Railway/Render. Set `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_*`, `JWT_SECRET`, `APP_CORS_ALLOWED_ORIGINS` in the platform. Link to root README for PostgreSQL, Docker, and Railway/Render steps.
+  - Backend has a Dockerfile; use with root `docker-compose.yml` or deploy image to Railway/Render. Set `SPRING_PROFILES_ACTIVE`, `SPRING_DATASOURCE_*`, `JWT_SECRET`, `APP_CORS_ALLOWED_ORIGINS` in the platform. Link to [docs/README.md](README.md) for PostgreSQL, Docker, and Railway/Render steps.
 
 ---
 
@@ -162,12 +162,12 @@ List all vars used by Docker/deploy:
 - [ ] `application-dev-pg.properties` created
 - [ ] `DevDataLoader` updated to `@Profile({"dev", "dev-pg"})`
 - [ ] `application-prod.properties` has `app.cors.allowed-origins` from env and DB/CORS documented
-- [ ] Root `.env.example` and `backend/README.md` document `SPRING_DATASOURCE_*` and `APP_CORS_ALLOWED_ORIGINS`
+- [ ] Root `.env.example` and `docs/backend/README.md` document `SPRING_DATASOURCE_*` and `APP_CORS_ALLOWED_ORIGINS`
 - [ ] `backend/Dockerfile` and `backend/.dockerignore` added
 - [ ] `docker-compose.yml` with postgres + backend (and optional frontend)
 - [ ] `deploy/.env.example` (or equivalent) lists deploy vars
 - [ ] Optional: `deploy/frontend.Dockerfile`, `deploy/nginx.conf`, root `.dockerignore`
-- [ ] Root README: “Running with PostgreSQL”, “Docker”, “Deploying to Railway/Render”, env table
-- [ ] Backend README: config table, “When to use which”, env table, “Docker and deployment”, seed note
+- [ ] docs/README.md: “Running with PostgreSQL”, “Docker”, “Deploying to Railway/Render”, env table
+- [ ] docs/backend/README.md: config table, “When to use which”, env table, “Docker and deployment”, seed note
 
 Done. Use this guide as your single source of steps; adjust paths and names to match your repo.

@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -17,6 +19,7 @@ public class ReviewResponse {
     private Integer rating;
     private String date;
     private String text;
+    private List<String> images;
     private Boolean ownedByCurrentUser;
 
     public static ReviewResponse from(Review r) {
@@ -33,6 +36,7 @@ public class ReviewResponse {
                 .rating(r.getRating())
                 .date(r.getReviewDate() != null ? r.getReviewDate().toString() : null)
                 .text(r.getText())
+                .images(r.getImages() != null ? r.getImages() : List.of())
                 .ownedByCurrentUser(owned)
                 .build();
     }

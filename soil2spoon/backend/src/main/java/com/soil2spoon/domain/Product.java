@@ -46,6 +46,25 @@ public class Product {
     @Column(name = "original_price")
     private Integer originalPrice;
 
+    /**
+     * Catalog discount on MRP/list (0–100). Nullable for legacy rows; absent or null behaves as no discount.
+     */
+    @Column(name = "catalog_discount_percent")
+    @Builder.Default
+    private Integer catalogDiscountPercent = 0;
+
+    /** Admin: shipping ₹ added per quantity unit toward the order shipping total at checkout. */
+    @Column(name = "shipping_amount_per_unit")
+    private Integer shippingAmountPerUnit;
+
+    /** Admin: marketplace fee ₹ added per quantity unit toward the order total at checkout. */
+    @Column(name = "marketplace_fee_per_unit")
+    private Integer marketplaceFeePerUnit;
+
+    /** Admin: tax percentage (0–100) applied to catalog line totals after allocating order coupon onto this SKU. */
+    @Column(name = "tax_percent")
+    private Integer taxPercent;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
@@ -81,6 +100,10 @@ public class Product {
     @Column(nullable = false)
     @Builder.Default
     private Boolean trending = false;
+
+    /** {@code null} = not tracked (unlimited sales); otherwise available units until checkout reserves. */
+    @Column(name = "stock_quantity")
+    private Integer stockQuantity;
 
     @Embedded
     @Builder.Default

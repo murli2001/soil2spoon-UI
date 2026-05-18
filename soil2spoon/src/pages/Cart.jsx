@@ -1,13 +1,26 @@
+import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useCart } from '../context/CartContext'
 import { useAuthState } from '../context/AuthContext'
 import ProductImage from '../components/ProductImage'
 
+const FREE_SHIPPING_MIN_RUPEES = 499
+const FLAT_DELIVERY_ESTIMATE_RUPEES = 49
+
 export default function Cart() {
   const navigate = useNavigate()
   const { user } = useAuthState()
   const { cart, cartTotal, cartCount, updateQuantity, removeFromCart } = useCart()
+
+  const deliveryEstimate = useMemo(
+    () => (cartTotal >= FREE_SHIPPING_MIN_RUPEES ? 0 : FLAT_DELIVERY_ESTIMATE_RUPEES),
+    [cartTotal],
+  )
+  const estimatedTotal = useMemo(
+    () => cartTotal + deliveryEstimate,
+    [cartTotal, deliveryEstimate],
+  )
 
   if (cart.length === 0) {
     return (
@@ -51,7 +64,7 @@ export default function Cart() {
           <ul className="s2s-cart-items-list space-y-4" data-section="cart-items-list">
             {cart.map((item, i) => (
               <motion.li
-                key={item.id}
+                key={`${item.id}-${item.pricingTierId ?? 'catalog'}`}
                 initial={{ opacity: 0, x: -12 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.05 }}
@@ -74,12 +87,24 @@ export default function Cart() {
                   >
                     {item.name}
                   </Link>
+                  {item.pricingTierPackQty != null && item.pricingTierPackQty > 1 && (
+                    <p className="mt-0.5 text-xs font-medium text-[var(--color-accent)]">
+                      Pack of {item.pricingTierPackQty}
+                    </p>
+                  )}
                   <p className="mt-1 text-[var(--color-text-secondary)]">₹{item.price.toLocaleString('en-IN')} each</p>
+                  {item.stockQuantity != null && (
+                    <p className={`mt-1 text-xs ${item.stockQuantity <= 0 ? 'font-medium text-red-600' : 'text-[var(--color-text-tertiary)]'}`}>
+                      {item.stockQuantity <= 0
+                        ? 'Out of stock'
+                        : `${item.stockQuantity - item.quantity} more available`}
+                    </p>
+                  )}
                     <div className="s2s-cart-item-actions mt-3 flex flex-wrap items-center gap-3">
                     <div className="s2s-cart-item-quantity flex items-center rounded-xl border border-[var(--color-border)]">
                       <button
                         type="button"
-                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                        onClick={() => updateQuantity(item.id, item.quantity - 1, item.pricingTierId)}
                         className="flex h-9 w-9 items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text)]"
                       >
                         −
@@ -87,15 +112,18 @@ export default function Cart() {
                       <span className="w-8 text-center text-sm tabular-nums">{item.quantity}</span>
                       <button
                         type="button"
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        className="flex h-9 w-9 items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text)]"
+                        onClick={() => updateQuantity(item.id, item.quantity + 1, item.pricingTierId)}
+                        disabled={
+                          item.stockQuantity != null && item.quantity >= item.stockQuantity
+                        }
+                        className="flex h-9 w-9 items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         +
                       </button>
                     </div>
                     <button
                       type="button"
-                      onClick={() => removeFromCart(item.id)}
+                      onClick={() => removeFromCart(item.id, item.pricingTierId)}
                       className="text-sm text-[var(--color-text-tertiary)] transition-colors duration-300 hover:text-[var(--color-secondary)]"
                     >
                       Remove
@@ -129,13 +157,27 @@ export default function Cart() {
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-[var(--color-text-secondary)]">Shipping</span>
-                <span className="font-medium text-[var(--color-text)]">Calculated at checkout</span>
+                <span className="text-[var(--color-text-secondary)]">Delivery (estimate)</span>
+                <span className="font-medium text-[var(--color-text)]">
+                  {deliveryEstimate === 0
+                    ? 'FREE'
+                    : `₹${deliveryEstimate.toLocaleString('en-IN')}`}
+                </span>
               </div>
+              <p className="text-xs text-[var(--color-text-tertiary)]">
+                Per-item shipping, fees, and tax are finalized at checkout.
+                {cartTotal < FREE_SHIPPING_MIN_RUPEES && (
+                  <>
+                    {' '}
+                    Add ₹{(FREE_SHIPPING_MIN_RUPEES - cartTotal).toLocaleString('en-IN')} more for free standard
+                    delivery on this estimate.
+                  </>
+                )}
+              </p>
             </div>
             <div className="mt-4 flex justify-between border-t border-[var(--color-border-subtle)] pt-4 text-lg font-semibold">
-              <span>Total</span>
-              <span className="text-[var(--color-text)]">₹{cartTotal.toLocaleString('en-IN')}</span>
+              <span>Total (estimate)</span>
+              <span className="text-[var(--color-text)]">₹{estimatedTotal.toLocaleString('en-IN')}</span>
             </div>
             {user ? (
               <button

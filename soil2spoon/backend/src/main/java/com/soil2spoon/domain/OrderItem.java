@@ -39,6 +39,12 @@ public class OrderItem {
     @Column(nullable = false)
     private Integer quantity;
 
+    @Column(name = "mrp_at_order")
+    private Integer mrpAtOrder;
+
+    @Column(name = "catalog_discount_percent_at_order")
+    private Integer catalogDiscountPercentAtOrder;
+
     @Column(name = "price_at_order", nullable = false)
     private Integer priceAtOrder;
 }

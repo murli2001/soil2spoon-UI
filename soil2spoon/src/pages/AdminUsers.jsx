@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuthState } from '../context/AuthContext'
+import AdminNav from '../components/AdminNav'
 import * as adminApi from '../api/admin'
 
 export default function AdminUsers() {
@@ -149,6 +150,7 @@ export default function AdminUsers() {
           ← Your Account
         </Link>
       </div>
+      <AdminNav />
       <h1 className="text-2xl font-semibold text-[var(--color-text)] mb-6">Admin – Users</h1>
       {error && (
         <div className="mb-4 rounded-lg bg-red-100 px-4 py-2 text-red-800" role="alert">

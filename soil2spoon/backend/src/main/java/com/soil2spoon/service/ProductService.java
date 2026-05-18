@@ -10,6 +10,7 @@ import com.soil2spoon.dto.ProductRequest;
 import com.soil2spoon.dto.ProductResponse;
 import com.soil2spoon.repository.CategoryRepository;
 import com.soil2spoon.repository.ProductRepository;
+import com.soil2spoon.repository.ReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,39 +28,68 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final ReviewRepository reviewRepository;
+    private final VariantBootstrapService variantBootstrapService;
+    private final VariantService variantService;
 
     public Page<ProductResponse> findAll(String categoryId, Pageable pageable) {
         if (categoryId == null || categoryId.isBlank()) {
-            return productRepository.findAll(pageable).map(ProductResponse::from);
+            return productRepository.findAll(pageable).map(this::toResponse);
         }
-        return productRepository.findAllByCategoryOptional(categoryId, pageable).map(ProductResponse::from);
+        return productRepository.findAllByCategoryOptional(categoryId, pageable).map(this::toResponse);
     }
 
     public List<ProductResponse> findFeatured() {
         return productRepository.findByFeaturedTrue().stream()
-                .map(ProductResponse::from)
+                .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
     public List<ProductResponse> findTrending() {
         return productRepository.findByTrendingTrue().stream()
-                .map(ProductResponse::from)
+                .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
     public ProductResponse findBySlug(String slug) {
         return productRepository.findBySlug(slug)
-                .map(ProductResponse::from)
+                .map(p -> {
+                    ProductResponse pr = toResponse(p);
+                    pr.setVariants(variantService.listSummariesForProduct(p.getId()));
+                    return pr;
+                })
                 .orElse(null);
+    }
+
+    /** Build ProductResponse with review count and average rating from Review table. */
+    private ProductResponse toResponse(Product p) {
+        int count = (int) reviewRepository.countByProduct_Id(p.getId());
+        double rating = ratingForDisplay(p, count);
+        return ProductResponse.from(p, count, rating);
+    }
+
+    /** When there are reviews, average comes from DB; otherwise keep catalog rating on the product row. */
+    private double ratingForDisplay(Product p, int reviewCount) {
+        if (reviewCount <= 0) {
+            return p.getRating() != null ? p.getRating() : 0.0;
+        }
+        return reviewRepository
+                .averageRatingForProductId(p.getId())
+                .map(avg -> Math.round(avg * 10.0) / 10.0)
+                .orElse(p.getRating() != null ? p.getRating() : 0.0);
     }
 
     @Transactional
     public ProductResponse create(ProductRequest request) {
+        if (request.getStockQuantity() != null && request.getStockQuantity() < 0) {
+            throw new IllegalArgumentException("Stock quantity cannot be negative");
+        }
         Category category = categoryRepository.findById(request.getCategoryId() != null ? request.getCategoryId() : "pastes")
                 .orElseThrow(() -> new IllegalArgumentException("Category not found: " + request.getCategoryId()));
         Product product = toEntity(request, category, null);
         product = productRepository.save(product);
-        return ProductResponse.from(product);
+        variantBootstrapService.ensureDefaultVariantWithTiers(product);
+        return toResponse(product);
     }
 
     @Transactional
@@ -73,7 +103,7 @@ public class ProductService {
         }
         applyRequestToProduct(request, category, product);
         product = productRepository.save(product);
-        return ProductResponse.from(product);
+        return toResponse(product);
     }
 
     @Transactional
@@ -96,7 +126,7 @@ public class ProductService {
         product.setOriginalPrice(r.getOriginalPrice());
         product.setCategory(category);
         product.setRating(r.getRating() != null ? r.getRating() : 0.0);
-        product.setReviewCount(r.getReviewCount() != null ? r.getReviewCount() : 0);
+        // Review count is calculated from Review table; do not overwrite from request
         product.setNetQty(r.getNetQty());
         product.setImage(r.getImage());
         product.setImages(buildImagesList(r));
@@ -106,6 +136,22 @@ public class ProductService {
         product.setTrending(Boolean.TRUE.equals(r.getTrending()));
         product.setHighlights(buildHighlights(r));
         product.setInformation(buildInformation(r));
+        if (r.getCatalogDiscountPercent() != null) {
+            product.setCatalogDiscountPercent(clampCatalogPercent(r.getCatalogDiscountPercent()));
+        }
+        if (r.getShippingAmountPerUnit() != null) {
+            product.setShippingAmountPerUnit(nonNegativeMoney(r.getShippingAmountPerUnit()));
+        }
+        if (r.getMarketplaceFeePerUnit() != null) {
+            product.setMarketplaceFeePerUnit(nonNegativeMoney(r.getMarketplaceFeePerUnit()));
+        }
+        if (r.getTaxPercent() != null) {
+            product.setTaxPercent(clampTaxPercent(r.getTaxPercent()));
+        }
+        if (r.getStockQuantity() != null && r.getStockQuantity() < 0) {
+            throw new IllegalArgumentException("Stock quantity cannot be negative");
+        }
+        product.setStockQuantity(r.getStockQuantity());
     }
 
     private Product toEntity(ProductRequest r, Category category, Long existingId) {
@@ -117,7 +163,7 @@ public class ProductService {
                 .originalPrice(r.getOriginalPrice())
                 .category(category)
                 .rating(r.getRating() != null ? r.getRating() : 0.0)
-                .reviewCount(r.getReviewCount() != null ? r.getReviewCount() : 0)
+                .reviewCount(0)
                 .netQty(r.getNetQty())
                 .image(r.getImage())
                 .images(buildImagesList(r))
@@ -127,11 +173,38 @@ public class ProductService {
                 .trending(Boolean.TRUE.equals(r.getTrending()))
                 .highlights(buildHighlights(r))
                 .information(buildInformation(r))
+                .catalogDiscountPercent(clampCatalogPercent(r.getCatalogDiscountPercent()))
+                .shippingAmountPerUnit(nonNegativeMoneyOrNull(r.getShippingAmountPerUnit()))
+                .marketplaceFeePerUnit(nonNegativeMoneyOrNull(r.getMarketplaceFeePerUnit()))
+                .taxPercent(r.getTaxPercent() != null ? clampTaxPercent(r.getTaxPercent()) : null)
+                .stockQuantity(r.getStockQuantity())
                 .build();
     }
 
     private static String nullSafe(String value, String fallback) {
         return value != null ? value : fallback;
+    }
+
+    private static int clampCatalogPercent(Integer v) {
+        if (v == null) {
+            return 0;
+        }
+        return Math.max(0, Math.min(100, v));
+    }
+
+    private static Integer nonNegativeMoneyOrNull(Integer v) {
+        if (v == null) {
+            return null;
+        }
+        return Math.max(0, v);
+    }
+
+    private static int nonNegativeMoney(Integer v) {
+        return Math.max(0, v != null ? v : 0);
+    }
+
+    private static int clampTaxPercent(Integer v) {
+        return clampCatalogPercent(v);
     }
 
     private List<String> buildImagesList(ProductRequest r) {

@@ -87,6 +87,25 @@ public class ContentService {
     }
 
     /**
+     * Home page hero banners (ordered). Replace this list with DB-backed rows when ready.
+     */
+    public List<HomeBannerResponse> getHomeBanners() {
+        return List.of(
+                HomeBannerResponse.builder()
+                        .imageUrl(
+                                "https://res.cloudinary.com/ddhzj2jfw/image/upload/v1777651242/ginger_garlic_cover_ktjrwb.png")
+                        .href("/products")
+                        .alt("Ginger and garlic")
+                        .build(),
+                HomeBannerResponse.builder()
+                        .imageUrl(
+                                "https://res.cloudinary.com/ddhzj2jfw/image/upload/v1777651238/ginger_cover_m9efk0.png")
+                        .href("/products")
+                        .alt("Ginger")
+                        .build());
+    }
+
+    /**
      * Returns default site/product information. Optional productId can be used later for per-product overrides.
      */
     public SiteInformationResponse getSiteInformation(String productId) {

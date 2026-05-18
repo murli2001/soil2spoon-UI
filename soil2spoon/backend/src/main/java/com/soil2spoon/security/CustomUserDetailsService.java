@@ -19,7 +19,10 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByEmailAndDeletedAtIsNull(username)
+        if (username == null || username.isBlank()) {
+            throw new UsernameNotFoundException("User not found");
+        }
+        User user = userRepository.findActiveByEmailIgnoreCase(username.trim())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
         String role = user.getRole() != null ? user.getRole() : "USER";
         String authority = "ADMIN".equalsIgnoreCase(role) ? "ROLE_ADMIN" : "ROLE_USER";

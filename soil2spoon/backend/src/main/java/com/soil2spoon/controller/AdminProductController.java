@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * Product and review management. All endpoints require ADMIN role.
+ * Only admins may create/update/delete products and thus add or remove product images.
+ */
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor

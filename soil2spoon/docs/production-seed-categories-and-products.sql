@@ -20,10 +20,10 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO products (
   name, slug, price, original_price, category_id, rating, review_count, net_qty,
   image, fallback_image, description, featured, trending,
-  highlights_brand, highlights_product_type, highlights_dietary_preference,
-  highlights_key_features, highlights_flavour, highlights_ingredients,
-  highlights_allergen_information, highlights_weight, highlights_unit,
-  highlights_packaging_type
+  brand, product_type, dietary_preference,
+  key_features, flavour, ingredients,
+  allergen_information, weight, unit,
+  packaging_type
 )
 VALUES
   (
@@ -33,7 +33,7 @@ VALUES
     349,
     'pastes',
     4.8,
-    1247,
+    0,
     '1 pack (200 g)',
     'https://res.cloudinary.com/ddhzj2jfw/image/upload/v1771775127/garlic-paste_vgxtgb.png',
     'https://res.cloudinary.com/ddhzj2jfw/image/upload/v1771775127/garlic-paste_vgxtgb.png',
@@ -58,7 +58,7 @@ VALUES
     NULL,
     'pastes',
     4.9,
-    892,
+    0,
     '1 pack (200 g)',
     'https://res.cloudinary.com/ddhzj2jfw/image/upload/v1771775127/ginger-garlic-paste_z7nfu9.png',
     NULL,
@@ -83,7 +83,7 @@ VALUES
     NULL,
     'powders',
     4.9,
-    2103,
+    0,
     '1 pack (100 g)',
     'https://res.cloudinary.com/ddhzj2jfw/image/upload/v1771775127/garlic-powder_bcxrih.png',
     'https://res.cloudinary.com/ddhzj2jfw/image/upload/v1771775127/garlic-powder_bcxrih.png',
@@ -108,7 +108,7 @@ VALUES
     249,
     'spices',
     4.4,
-    1892,
+    0,
     '1 pack (100 g)',
     'https://res.cloudinary.com/ddhzj2jfw/image/upload/v1771775127/red-chilli-powder_upaodo.png',
     NULL,

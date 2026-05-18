@@ -44,6 +44,11 @@ public class ReviewService {
                 .orElse(userEmail != null ? userEmail : "Customer");
         int newRatingValue = request.getRating() != null ? request.getRating() : 5;
         User currentUser = userRepository.findByEmail(userEmail).orElse(null);
+        List<String> images = request.getImages() != null
+                ? request.getImages().stream()
+                        .filter(u -> u != null && !u.isBlank())
+                        .collect(Collectors.toList())
+                : new java.util.ArrayList<>();
         Review review = Review.builder()
                 .product(product)
                 .author(authorName)
@@ -51,6 +56,7 @@ public class ReviewService {
                 .rating(newRatingValue)
                 .reviewDate(LocalDate.now())
                 .text(request.getText() != null ? request.getText().trim() : "")
+                .images(images)
                 .build();
         review = reviewRepository.save(review);
 
@@ -79,6 +85,13 @@ public class ReviewService {
         int newRating = request.getRating() != null ? request.getRating() : review.getRating();
         review.setRating(newRating);
         review.setText(request.getText() != null ? request.getText().trim() : review.getText());
+        if (request.getImages() != null) {
+            List<String> updatedImages = request.getImages().stream()
+                    .filter(u -> u != null && !u.isBlank())
+                    .collect(Collectors.toList());
+            review.getImages().clear();
+            review.getImages().addAll(updatedImages);
+        }
         review = reviewRepository.save(review);
 
         Product product = review.getProduct();
@@ -96,6 +109,22 @@ public class ReviewService {
     public void deleteById(Long reviewId) {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new IllegalArgumentException("Review not found"));
+        deleteReviewAndRecalculate(review);
+    }
+
+    @Transactional
+    public void deleteByIdForUser(Long productId, Long reviewId, String userEmail) {
+        Review review = reviewRepository.findByIdAndProduct_Id(reviewId, productId)
+                .orElseThrow(() -> new IllegalArgumentException("Review not found"));
+        User currentUser = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (review.getUser() == null || !review.getUser().getId().equals(currentUser.getId())) {
+            throw new IllegalArgumentException("You can only delete your own review");
+        }
+        deleteReviewAndRecalculate(review);
+    }
+
+    private void deleteReviewAndRecalculate(Review review) {
         Product product = review.getProduct();
         reviewRepository.delete(review);
         List<Review> remaining = reviewRepository.findByProductIdOrderByReviewDateDesc(product.getId());

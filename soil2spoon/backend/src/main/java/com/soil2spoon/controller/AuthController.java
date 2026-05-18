@@ -6,7 +6,12 @@ import com.soil2spoon.dto.LoginRequest;
 import com.soil2spoon.dto.ResetPasswordRequest;
 import com.soil2spoon.dto.SignupRequest;
 import com.soil2spoon.dto.UserResponse;
+import com.soil2spoon.security.AuthCookieService;
+import com.soil2spoon.security.JwtService;
 import com.soil2spoon.service.AuthService;
+import com.soil2spoon.service.RefreshTokenService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -27,11 +32,15 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthCookieService authCookieService;
+    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
     @PostMapping("/signup")
-    public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest request) {
+    public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest request, HttpServletResponse httpResponse) {
         try {
             AuthResponse response = authService.register(request);
+            writeSessionCookies(httpResponse, response);
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -39,14 +48,50 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request, HttpServletResponse httpResponse) {
         try {
             AuthResponse response = authService.login(request);
+            writeSessionCookies(httpResponse, response);
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", e.getMessage()));
         }
+    }
+
+    /** Rotates refresh token and issues a new short-lived access JWT when access expired. */
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refresh(HttpServletRequest request, HttpServletResponse response) {
+        String raw = authCookieService.readRefreshTokenFromRequest(request);
+        try {
+            var rotation = refreshTokenService.rotate(raw);
+            String access = jwtService.generateToken(rotation.email(), rotation.userId());
+            authCookieService.writeTokenCookie(response, access);
+            authCookieService.writeRefreshTokenCookie(response, rotation.newRawRefresh());
+            UserResponse user = authService.getCurrentUser(rotation.email());
+            return ResponseEntity.ok(Map.of("user", user, "token", access));
+        } catch (IllegalArgumentException e) {
+            authCookieService.clearTokenCookie(response);
+            authCookieService.clearRefreshTokenCookie(response);
+            String msg = e.getMessage() != null ? e.getMessage() : "Session expired";
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", msg));
+        }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, String>> logout(HttpServletRequest request, HttpServletResponse httpResponse) {
+        String refreshRaw = authCookieService.readRefreshTokenFromRequest(request);
+        refreshTokenService.revokeByRawToken(refreshRaw);
+        authCookieService.clearTokenCookie(httpResponse);
+        authCookieService.clearRefreshTokenCookie(httpResponse);
+        return ResponseEntity.ok(Map.of("message", "Logged out"));
+    }
+
+    private void writeSessionCookies(HttpServletResponse httpResponse, AuthResponse response) {
+        authCookieService.writeTokenCookie(httpResponse, response.getToken());
+        long uid = Long.parseLong(response.getUser().getId());
+        String refreshRaw = refreshTokenService.createAndPersistToken(uid);
+        authCookieService.writeRefreshTokenCookie(httpResponse, refreshRaw);
     }
 
     @GetMapping("/me")

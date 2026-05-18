@@ -1,7 +1,8 @@
-import { fetchApi } from './client'
+import { fetchApi, fetchApiFormData } from './client'
+import { dedupeInflight } from './inflightDedupe'
 
 export async function getCategories() {
-  return fetchApi('/api/categories')
+  return dedupeInflight('GET /api/categories', () => fetchApi('/api/categories'))
 }
 
 export async function getProducts(params = {}) {
@@ -10,27 +11,39 @@ export async function getProducts(params = {}) {
   if (category) search.set('category', category)
   search.set('page', page)
   search.set('size', size)
-  return fetchApi(`/api/products?${search}`)
+  return dedupeInflight(`GET /api/products?${search}`, () => fetchApi(`/api/products?${search}`))
 }
 
 export async function getProductBySlug(slug) {
-  return fetchApi(`/api/products/${encodeURIComponent(slug)}`)
+  const enc = encodeURIComponent(slug)
+  return dedupeInflight(`GET /api/products/${enc}`, () => fetchApi(`/api/products/${enc}`))
+}
+
+/** Volume-pack tiers for a variant (auth not required). */
+export async function getVariantPricingOptions(variantId) {
+  const id = encodeURIComponent(String(variantId))
+  return dedupeInflight(`GET /api/variants/${id}/pricing-options`, () =>
+    fetchApi(`/api/variants/${id}/pricing-options`),
+  )
 }
 
 export async function getFeaturedProducts() {
-  return fetchApi('/api/products/featured')
+  return dedupeInflight('GET /api/products/featured', () => fetchApi('/api/products/featured'))
 }
 
 export async function getTrendingProducts() {
-  return fetchApi('/api/products/trending')
+  return dedupeInflight('GET /api/products/trending', () => fetchApi('/api/products/trending'))
 }
 
 export async function getProductReviews(productId) {
-  return fetchApi(`/api/products/${productId}/reviews`)
+  const id = encodeURIComponent(String(productId))
+  return dedupeInflight(`GET /api/products/${id}/reviews`, () =>
+    fetchApi(`/api/products/${productId}/reviews`),
+  )
 }
 
 /**
- * Create a review for a product. Requires the user to be logged in (Bearer token).
+ * Create a review for a product. Requires an authenticated session (cookies).
  */
 export async function createProductReview(productId, body) {
   return fetchApi(`/api/products/${productId}/reviews`, {
@@ -47,4 +60,22 @@ export async function updateProductReview(productId, reviewId, body) {
     method: 'PUT',
     body: JSON.stringify(body),
   })
+}
+
+/**
+ * Delete the current user's own review. Returns 403 if not the owner.
+ */
+export async function deleteOwnReview(productId, reviewId) {
+  return fetchApi(`/api/products/${productId}/reviews/${reviewId}`, { method: 'DELETE' })
+}
+
+/**
+ * Upload an image for a review attachment. Requires auth (not admin).
+ * @param {File} file
+ * @returns {Promise<{ secureUrl: string, publicId?: string }>}
+ */
+export async function uploadReviewImage(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return fetchApiFormData('/api/uploads/image', { method: 'POST', body: formData })
 }

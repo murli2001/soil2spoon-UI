@@ -1,5 +1,6 @@
 package com.soil2spoon.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -9,8 +10,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class AuthResponse {
 
+    /** Access JWT; also issued as HttpOnly cookie. Serialized on login/signup for SPA Authorization fallback. */
     private String token;
     private String type;
     private UserResponse user;

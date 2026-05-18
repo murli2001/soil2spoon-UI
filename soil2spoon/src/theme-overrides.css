@@ -33,6 +33,13 @@ body {
   border-bottom: 3px solid var(--color-border) !important;
   box-shadow: 0 4px 20px -4px rgba(58, 35, 10, 0.08) !important;
 }
+/* Hero banner: prevent any overflow on mobile; background image stays within bounds */
+.s2s-hero.s2s-banner {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
 
 /* Featured: warm textured beige */
 .s2s-featured.s2s-textured-section {
